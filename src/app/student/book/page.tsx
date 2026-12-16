@@ -26,6 +26,7 @@ import { useBookingStore } from "@/store/booking-store";
 import type { Tutor } from "@/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { RequestTimeDialog } from "@/components/scheduling/request-time-dialog";
 
 function BookSessionContent() {
   const [subjectFilter, setSubjectFilter] = useState("all");
@@ -42,6 +43,7 @@ function BookSessionContent() {
   const [hoursPublished, setHoursPublished] = useState(true);
   const [startNowOpen, setStartNowOpen] = useState(false);
   const [chosenSlot, setChosenSlot] = useState("");
+  const [requestOpen, setRequestOpen] = useState(false);
   const timeZone = browserTimeZone();
   const { selectedTutorId, selectedDate, setTutor, setDate, setTime, reset } = useBookingStore();
 
@@ -296,9 +298,31 @@ function BookSessionContent() {
             >
               Confirm booking
             </Button>
+            <div className="rounded-xl border border-dashed border-slate-300 p-3 text-center">
+              <p className="text-xs text-slate-500">None of these times work for you?</p>
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto p-0 text-sm"
+                onClick={() => {
+                  setModalOpen(false);
+                  setRequestOpen(true);
+                }}
+              >
+                Ask {selectedTutor?.name ?? "this tutor"} for another time
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      <RequestTimeDialog
+        key={`${selectedTutorId ?? "none"}-${bookingSubject}`}
+        open={requestOpen}
+        onOpenChange={setRequestOpen}
+        tutor={selectedTutor ? { id: selectedTutor.id, name: selectedTutor.name, subjects: selectedTutor.subjects } : null}
+        defaultSubject={bookingSubject}
+      />
     </>
   );
 }

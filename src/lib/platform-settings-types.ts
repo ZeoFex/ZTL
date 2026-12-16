@@ -28,7 +28,7 @@ export function defaultPlatformSettings(): PlatformSettings {
     allowStudentSignup: true,
     allowTutorSignup: true,
     classroomChatEnabled: true,
-    autoSeedTutorRatings: true,
+    autoSeedTutorRatings: false,
     supportEmail: BRAND_EMAIL,
     contactPhone: "",
     sessionJoinEarlyMinutes: 15,

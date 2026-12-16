@@ -284,14 +284,6 @@ export default function AdminSettingsPage() {
               onCheckedChange={(v) => patch({ classroomChatEnabled: v })}
             />
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="auto-ratings">Auto-seed tutor ratings on homepage</Label>
-            <Switch
-              id="auto-ratings"
-              checked={settings.autoSeedTutorRatings}
-              onCheckedChange={(v) => patch({ autoSeedTutorRatings: v })}
-            />
-          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="join-early">Student early join (minutes)</Label>

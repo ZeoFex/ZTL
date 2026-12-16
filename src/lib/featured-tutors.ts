@@ -1,6 +1,6 @@
-import { getPlatformSettings } from "@/lib/platform-settings";
 import { prisma } from "@/lib/prisma";
 import { displayUserName } from "@/lib/portal-data";
+import { refreshTutorRating } from "@/lib/record-attendance";
 import type { Tutor } from "@/types";
 
 function tutorAvatar(user: { id: string; image: string | null }) {
@@ -74,40 +74,36 @@ async function fetchFeaturedTutors(limit: number): Promise<Tutor[]> {
   });
 }
 
-/** Give approved tutors plausible ratings when missing (one-time style). */
+/**
+ * Older versions gave tutors with no reviews an invented rating and review
+ * count. Bring any tutor whose stored numbers do not match their real reviews
+ * back in line. Runs once per server instance.
+ */
 export async function ensureTutorRatingsSeeded() {
-  try {
-    await seedTutorRatingsIfNeeded();
-  } catch {
-    /* DB not migrated or unavailable */
-  }
+  const state = globalThis as unknown as { __ztlRatingsSynced?: Promise<void> };
+  state.__ztlRatingsSynced ??= syncTutorRatingsWithReviews().catch(() => {
+    state.__ztlRatingsSynced = undefined;
+  });
+  await state.__ztlRatingsSynced;
 }
 
-async function seedTutorRatingsIfNeeded() {
-  const platform = await getPlatformSettings();
-  if (!platform.autoSeedTutorRatings) return;
-
-  const needsSeed = await prisma.tutorProfile.findMany({
-    where: {
-      verificationStatus: "APPROVED",
-      OR: [{ reviewCount: 0 }, { rating: { lt: 1 } }],
-    },
-    select: { id: true, userId: true },
-    take: 50,
+async function syncTutorRatingsWithReviews() {
+  const [profiles, counts] = await Promise.all([
+    prisma.tutorProfile.findMany({ select: { userId: true, reviewCount: true, rating: true } }),
+    prisma.sessionReview.groupBy({ by: ["tutorId"], _count: { _all: true } }),
+  ]);
+  const real = new Map(counts.map((row) => [row.tutorId, row._count._all]));
+  const stale = profiles.filter((profile) => {
+    const actual = real.get(profile.userId) ?? 0;
+    return profile.reviewCount !== actual || (actual === 0 && profile.rating !== 0);
   });
-
-  if (needsSeed.length === 0) return;
-
-  await Promise.all(
-    needsSeed.map((p, i) =>
-      prisma.tutorProfile.update({
-        where: { id: p.id },
-        data: {
-          rating: 4.5 + (i % 6) * 0.1,
-          reviewCount: 40 + (i % 12) * 15,
-          featuredOnHomepage: i < 8,
-        },
-      })
-    )
-  );
+  for (const profile of stale) {
+    await refreshTutorRating(profile.userId);
+  }
+  if (stale.length > 0) {
+    await prisma.tutorProfile.updateMany({
+      where: { reviewCount: 0 },
+      data: { featuredOnHomepage: false },
+    });
+  }
 }
