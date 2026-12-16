@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getPlatformSettings } from "@/lib/platform-settings";
-import { saveUploadedFile } from "@/lib/upload-document";
+import { safeUploadFolder, saveUploadedFile } from "@/lib/upload-document";
+
+/** Folders the sign-up and onboarding screens upload into. */
+const ALLOWED_FOLDERS = new Set([
+  "tutor/transcripts",
+  "tutor/certificates",
+  "tutor/national-id",
+  "tutor/live-photo",
+  "users",
+]);
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -12,8 +21,10 @@ export async function POST(request: Request) {
   try {
     const form = await request.formData();
     const file = form.get("file");
-    const folder =
-      (form.get("folder") as string) || `users/${session.user.id}`;
+    const requested = safeUploadFolder(String(form.get("folder") ?? "")) ?? "users";
+    const base = ALLOWED_FOLDERS.has(requested) ? requested : "users";
+    // Each user's files go in their own folder, whatever the browser asked for.
+    const folder = `${base}/${session.user.id}`;
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
@@ -26,7 +37,7 @@ export async function POST(request: Request) {
     console.error("Document upload error:", error);
     const message =
       error instanceof Error ? error.message : "Upload failed";
-    const status = message.includes("10MB") || message.includes("PDF or image")
+    const status = /MB or smaller|PDF or image|Invalid upload folder/.test(message)
       ? 400
       : 500;
     return NextResponse.json({ error: message }, { status });

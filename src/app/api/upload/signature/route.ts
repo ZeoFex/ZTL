@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getUploadSignature, isCloudinaryConfigured } from "@/lib/cloudinary";
 
-export async function GET(request: Request) {
+export async function GET() {
   const session = await auth();
   if (!session?.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -15,8 +15,8 @@ export async function GET(request: Request) {
     );
   }
 
-  const { searchParams } = new URL(request.url);
-  const folder = searchParams.get("folder") ?? "zoelive/uploads";
+  // Sign uploads only into the caller's own folder; the browser does not pick it.
+  const folder = `ztl/uploads/${session.user.id ?? "anonymous"}`;
 
   try {
     const signature = getUploadSignature(folder);

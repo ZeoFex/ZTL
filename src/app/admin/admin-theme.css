@@ -33,7 +33,7 @@ html:has(.admin-shell) body {
   overflow: hidden;
 }
 
-/* Admin panel — blue / white Zeolive theme (always light, even if site is dark) */
+/* Admin panel — blue / white ZTL theme (always light, even if site is dark) */
 .admin-shell {
   color-scheme: light;
   background: #eef4fb;

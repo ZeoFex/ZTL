@@ -65,7 +65,7 @@ async function fetchFeaturedTutors(limit: number): Promise<Tutor[]> {
       reviewCount: profile.reviewCount,
       hourlyRate: profile.hourlyRate ?? 0,
       available: true,
-      bio: profile.bio ?? `Verified ${displayUserName(user)} on Zeolive.`,
+      bio: profile.bio ?? `Verified ${displayUserName(user)} on ZTL.`,
       experience: profile.experience
         ? parseInt(profile.experience, 10) || 0
         : 0,

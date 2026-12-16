@@ -26,7 +26,7 @@ interface DashboardShellProps {
 
 export function DashboardShell({
   role,
-  title = "Zeolive",
+  title = "ZTL",
   roleLabel,
   navItems,
   children,

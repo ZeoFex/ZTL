@@ -61,13 +61,60 @@ export function validateUploadFile(file: File, maxMb = DEFAULT_MAX_MB): string |
   if (file.type && !ALLOWED_TYPES.has(file.type)) {
     return "Upload a PDF or image (JPG, PNG, WebP)";
   }
+  if (!file.type) {
+    const ext = path.extname(file.name || "").toLowerCase();
+    if (![".pdf", ".png", ".jpg", ".jpeg", ".webp"].includes(ext)) {
+      return "Upload a PDF or image (JPG, PNG, WebP)";
+    }
+  }
   return null;
+}
+
+/**
+ * Keep an upload folder inside the uploads area: letters, digits, "-", "_"
+ * and "/" only, with no "." segments. Callers pass folder names that can come
+ * from the browser, so "../" must never reach the file system.
+ */
+export function safeUploadFolder(folder: string): string | null {
+  const segments = folder
+    .split("/")
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  if (segments.length === 0 || segments.length > 6) return null;
+  for (const segment of segments) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(segment)) return null;
+  }
+  return segments.join("/");
+}
+
+const SAFE_EXTENSIONS = new Set([
+  ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".doc", ".docx", ".ppt", ".pptx",
+  ".txt", ".mp4", ".webm", ".mov", ".mkv",
+]);
+
+const EXTENSION_BY_TYPE: Record<string, string> = {
+  "application/pdf": ".pdf",
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/jpg": ".jpg",
+  "image/webp": ".webp",
+  "video/mp4": ".mp4",
+  "video/webm": ".webm",
+  "video/quicktime": ".mov",
+  "video/x-matroska": ".mkv",
+};
+
+function localFileExtension(file: File): string {
+  const fromName = path.extname(file.name || "").toLowerCase();
+  if (SAFE_EXTENSIONS.has(fromName)) return fromName;
+  const baseType = file.type.split(";")[0]?.trim() ?? "";
+  return EXTENSION_BY_TYPE[baseType] ?? ".bin";
 }
 
 async function saveToLocalDisk(file: File, subfolder: string): Promise<string> {
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
-  const ext = path.extname(file.name) || (file.type === "application/pdf" ? ".pdf" : ".jpg");
+  const ext = localFileExtension(file);
   const filename = `${randomBytes(16).toString("hex")}${ext}`;
   const dir = path.join(process.cwd(), "public", "uploads", subfolder);
   await mkdir(dir, { recursive: true });
@@ -77,8 +124,12 @@ async function saveToLocalDisk(file: File, subfolder: string): Promise<string> {
 
 async function uploadWithCloudinaryFallback(
   file: File,
-  subfolder: string
+  requestedFolder: string
 ): Promise<string> {
+  const subfolder = safeUploadFolder(requestedFolder);
+  if (!subfolder) {
+    throw new Error("Invalid upload folder");
+  }
   if (isCloudinaryConfigured()) {
     try {
       return await uploadFileFromBuffer(file, subfolder);

@@ -4,22 +4,22 @@ import { liveKitWebsocketUrl } from "./livekit-url";
 
 test("keeps a cloud websocket URL", () => {
   assert.equal(
-    liveKitWebsocketUrl("wss://zeolive-example.livekit.cloud"),
-    "wss://zeolive-example.livekit.cloud"
+    liveKitWebsocketUrl("wss://ztl-example.livekit.cloud"),
+    "wss://ztl-example.livekit.cloud"
   );
 });
 
 test("turns an https cloud URL into wss", () => {
   assert.equal(
-    liveKitWebsocketUrl("https://zeolive-example.livekit.cloud/"),
-    "wss://zeolive-example.livekit.cloud"
+    liveKitWebsocketUrl("https://ztl-example.livekit.cloud/"),
+    "wss://ztl-example.livekit.cloud"
   );
 });
 
 test("adds wss when the host was saved without a scheme", () => {
   assert.equal(
-    liveKitWebsocketUrl("zeolive-example.livekit.cloud"),
-    "wss://zeolive-example.livekit.cloud"
+    liveKitWebsocketUrl("ztl-example.livekit.cloud"),
+    "wss://ztl-example.livekit.cloud"
   );
 });
 

@@ -138,7 +138,7 @@ export async function sendEmail(params: {
 
   if (!transport) {
     console.warn(
-      `[Zeolive email] SMTP pass not set for ${channel} — logging email instead of sending:`,
+      `[ZTL email] SMTP pass not set for ${channel} — logging email instead of sending:`,
       { to: params.to, subject: params.subject, channel }
     );
     console.info(params.text);

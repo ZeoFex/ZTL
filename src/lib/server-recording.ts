@@ -42,7 +42,7 @@ function s3Storage() {
 }
 
 function fileOutput(roomId: string) {
-  const filepath = `zeolive/${roomId}-${Date.now()}.mp4`;
+  const filepath = `ztl/${roomId}-${Date.now()}.mp4`;
   const storage = s3Storage();
   if (!storage) {
     return new EncodedFileOutput({
@@ -112,7 +112,7 @@ async function fileUrlForEgress(file: { location?: string; filename?: string }) 
     location.startsWith("http") &&
     !location.includes("res.cloudinary.com")
   ) {
-    const uploaded = await uploadVideo(location, "zoelive/recordings");
+    const uploaded = await uploadVideo(location, "ztl/recordings");
     return uploaded.secure_url;
   }
   return location;

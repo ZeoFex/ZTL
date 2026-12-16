@@ -46,7 +46,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 
 export async function uploadImage(
   file: string,
-  folder = "zoelive/images"
+  folder = "ztl/images"
 ) {
   const cld = getCloudinary();
   return cld.uploader.upload(file, {
@@ -76,7 +76,7 @@ function uploadBufferOnce(file: File, folder: string): Promise<string> {
     return new Promise<string>((resolve, reject) => {
       const stream = cld.uploader.upload_stream(
         {
-          folder: `zoelive/${folder}`,
+          folder: `ztl/${folder}`,
           resource_type: resourceType,
           format: isImage && file.type === "image/jpeg" ? "jpg" : undefined,
           timeout,
@@ -128,7 +128,7 @@ export async function uploadFileFromBuffer(
 
 export async function uploadVideo(
   file: string,
-  folder = "zoelive/videos"
+  folder = "ztl/videos"
 ) {
   const cld = getCloudinary();
   return cld.uploader.upload(file, {
