@@ -50,8 +50,9 @@ export default function StudentPaymentsPage() {
       <div className="student-card mb-6 max-w-2xl p-5 text-sm text-slate-600">
         <p className="font-semibold text-slate-900">How refunds work</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>Cancel 12 hours or more before the class: full refund.</li>
-          <li>Cancel later than that: half the lesson price comes back.</li>
+          <li>Cancel 3 hours or more before the class: full refund.</li>
+          <li>Cancel later than that: 75% of the lesson price comes back. The service fee is kept.</li>
+          <li>Miss the class without cancelling: no refund.</li>
           <li>If the tutor cancels or doesn&apos;t show up: full refund. Message support for a no-show.</li>
         </ul>
         {!enabled && (

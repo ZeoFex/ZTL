@@ -6,8 +6,8 @@ import { assertHourIsOpen } from "@/lib/booking-hours";
 import { buildSessionIcs } from "@/lib/calendar-ics";
 import { buildBookingChangedEmail } from "@/lib/email/booking";
 import { sendEmail } from "@/lib/email/transport";
-import { payoutReleaseAt } from "@/lib/payments/fees";
-import { refundCancelledClass } from "@/lib/payments/service";
+import { isLateChange, payoutReleaseAt } from "@/lib/payments/fees";
+import { penalizeLateMove, refundCancelledClass } from "@/lib/payments/service";
 import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/report-error";
 import { canLeaveReview } from "@/lib/session-trust";
@@ -266,6 +266,9 @@ export async function PATCH(
         where: { id: session.id },
         data: { scheduledAt, reminderSentAt: null },
       });
+      if (session.tutorId === userId && isLateChange(session.scheduledAt)) {
+        await penalizeLateMove(session.id).catch((error) => reportError("late-move-penalty", error));
+      }
       const held = await prisma.payment.findMany({
         where: { sessionId: session.id, payoutStatus: "HELD" },
         select: { id: true, durationMinutes: true },
@@ -289,7 +292,11 @@ export async function PATCH(
         where: { id: session.id },
         data: { status: "CANCELLED" },
       });
-      await refundCancelledClass({ sessionId: session.id, cancelledBy: "tutor" }).catch((error) =>
+      await refundCancelledClass({
+        sessionId: session.id,
+        cancelledBy: "tutor",
+        penalize: session.tutorId === userId,
+      }).catch((error) =>
         reportError("cancel-refund", error)
       );
       try {

@@ -3,7 +3,7 @@ import { getAppBaseUrl } from "@/lib/app-url";
 import { bookOpenSlot, bookRequestedTime, loadPeople, tutorHasClash, type BookResult } from "@/lib/book-session";
 import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/report-error";
-import { cancellationRefund, payoutReleaseAt, priceLesson } from "./fees";
+import { cancellationRefund, payoutReleaseAt, priceLesson, tutorLatePenalty } from "./fees";
 import {
   createRefund,
   initializeTransaction,
@@ -73,12 +73,23 @@ export async function startCheckout(params: {
 export async function refundPayment(params: {
   payment: Pick<
     Payment,
-    "id" | "reference" | "totalAmount" | "refundAmount" | "tutorAmount" | "payoutStatus" | "refundReason" | "refundedAt"
+        | "id"
+    | "reference"
+    | "totalAmount"
+    | "refundAmount"
+    | "tutorAmount"
+    | "payoutStatus"
+    | "refundReason"
+    | "refundedAt"
+    | "tutorPenalty"
+    | "penaltyReason"
   >;
   amount: number;
   reason: string;
   /** What the tutor still earns afterwards. */
   tutorAmount?: number;
+  /** Penalty to take from the tutor's later payouts. */
+  tutorPenalty?: number;
 }): Promise<{ ok: true; refunded: number } | { ok: false; error: string }> {
   const { payment, reason } = params;
   const amount = Math.min(params.amount, payment.totalAmount - payment.refundAmount);
@@ -96,6 +107,7 @@ export async function refundPayment(params: {
       refundedAt: new Date(),
       failureReason: null,
       ...(params.tutorAmount !== undefined ? { tutorAmount: params.tutorAmount } : {}),
+      ...(params.tutorPenalty ? { tutorPenalty: payment.tutorPenalty + params.tutorPenalty, penaltyReason: reason } : {}),
       ...(full || params.tutorAmount === 0 ? { payoutStatus: "NONE" as const } : {}),
     },
   });
@@ -115,6 +127,8 @@ export async function refundPayment(params: {
         payoutStatus: payment.payoutStatus,
         refundReason: payment.refundReason,
         refundedAt: payment.refundedAt,
+        tutorPenalty: payment.tutorPenalty,
+        penaltyReason: payment.penaltyReason,
         failureReason: `Refund of ${amount} pesewas failed: ${error instanceof Error ? error.message : "unknown"}`,
       },
     });
@@ -284,6 +298,8 @@ export async function refundCancelledClass(params: {
   sessionId: string;
   cancelledBy: "tutor" | "student";
   studentId?: string;
+  /** False when an admin cancels for the tutor: refund, but no penalty. */
+  penalize?: boolean;
 }) {
   const payments = await prisma.payment.findMany({
     where: {
@@ -302,8 +318,98 @@ export async function refundCancelledClass(params: {
         amount: plan.refundAmount,
         reason: plan.reason,
         tutorAmount: plan.tutorAmount,
+        tutorPenalty: params.penalize === false ? 0 : plan.tutorPenalty,
       })
     );
+    if (params.cancelledBy === "student" && plan.tutorAmount > 0) {
+      // The tutor kept the slot free, so their share is payable without the class running.
+      await prisma.payment.update({ where: { id: payment.id }, data: { classHeldAt: payment.classHeldAt ?? new Date() } });
+    }
   }
   return results;
+}
+
+/** The tutor moved a paid class inside the late window: record the penalty. */
+export async function penalizeLateMove(sessionId: string) {
+  const payments = await prisma.payment.findMany({
+    where: { sessionId, status: { in: ["PAID", "PARTLY_REFUNDED"] }, tutorAmount: { gt: 0 } },
+  });
+  for (const payment of payments) {
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: {
+        tutorPenalty: { increment: tutorLatePenalty(payment.tutorAmount) },
+        penaltyReason: "Tutor moved the class less than 3 hours before",
+      },
+    });
+  }
+}
+
+/** The tutor opened the class, so the lessons paid for it took place. */
+export async function markPaidClassHeld(sessionId: string) {
+  await prisma.payment.updateMany({
+    where: { sessionId, classHeldAt: null },
+    data: { classHeldAt: new Date() },
+  });
+}
+
+/** Penalties the tutor still owes, oldest first. */
+export async function outstandingPenalties(tutorId: string) {
+  const rows = await prisma.payment.findMany({
+    where: { tutorId, tutorPenalty: { gt: 0 } },
+    orderBy: { updatedAt: "asc" },
+    select: { id: true, tutorPenalty: true, penaltyPaid: true, penaltyReason: true },
+  });
+  return rows
+    .map((row) => ({ ...row, owed: row.tutorPenalty - row.penaltyPaid }))
+    .filter((row) => row.owed > 0);
+}
+
+/**
+ * Record that ZTL sent the tutor their share for a lesson. Outstanding
+ * penalties are taken off first; the result says how much to actually send.
+ */
+export async function markPayoutSent(paymentId: string, note: string | null) {
+  return prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.findUnique({ where: { id: paymentId } });
+    if (!payment || payment.payoutStatus !== "HELD" || payment.tutorAmount <= 0) {
+      return { ok: false as const, error: "Nothing is owed to the tutor for this payment" };
+    }
+    if (!payment.classHeldAt) {
+      return { ok: false as const, error: "This class was never opened by the tutor. Check it before paying." };
+    }
+    const owed = await tx.payment.findMany({
+      where: { tutorId: payment.tutorId, tutorPenalty: { gt: 0 }, id: { not: payment.id } },
+      orderBy: { updatedAt: "asc" },
+      select: { id: true, tutorPenalty: true, penaltyPaid: true },
+    });
+    const own = payment.tutorPenalty - payment.penaltyPaid;
+    let room = payment.tutorAmount;
+    let deducted = 0;
+    if (own > 0) {
+      const take = Math.min(own, room);
+      room -= take;
+      deducted += take;
+    }
+    for (const row of owed) {
+      if (room <= 0) break;
+      const take = Math.min(row.tutorPenalty - row.penaltyPaid, room);
+      if (take <= 0) continue;
+      await tx.payment.update({ where: { id: row.id }, data: { penaltyPaid: { increment: take } } });
+      room -= take;
+      deducted += take;
+    }
+    const done = await tx.payment.updateMany({
+      where: { id: payment.id, payoutStatus: "HELD" },
+      data: {
+        payoutStatus: "PAID_OUT",
+        paidOutAt: new Date(),
+        payoutNote: note,
+        payoutDeducted: deducted,
+        ...(own > 0 ? { penaltyPaid: payment.penaltyPaid + Math.min(own, payment.tutorAmount) } : {}),
+      },
+    });
+    if (done.count === 0) throw new Error("Payout changed while saving");
+    return { ok: true as const, sent: payment.tutorAmount - deducted, deducted };
+  });
 }

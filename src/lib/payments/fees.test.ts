@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cancellationRefund, hourlyRateError, priceLesson, payoutReleaseAt } from "./fees";
+import { cancellationRefund, hourlyRateError, isLateChange, priceLesson, payoutReleaseAt } from "./fees";
 
 test("prices a one hour lesson with fee and commission", () => {
   const price = priceLesson(100, 60);
@@ -37,29 +37,42 @@ test("hourly rate limits", () => {
 
 const now = new Date("2026-12-20T10:00:00Z");
 const payment = { lessonAmount: 10000, totalAmount: 10300, tutorAmount: 8500 };
+const at = (iso: string) => ({ ...payment, scheduledAt: new Date(iso) });
 
-test("tutor cancel refunds everything", () => {
-  const r = cancellationRefund({ payment: { ...payment, scheduledAt: new Date("2026-12-20T11:00:00Z") }, cancelledBy: "tutor", now });
+test("either side cancelling 3h+ ahead: full refund, no penalty", () => {
+  for (const cancelledBy of ["tutor", "student"] as const) {
+    const r = cancellationRefund({ payment: at("2026-12-20T13:00:00Z"), cancelledBy, now });
+    assert.equal(r.refundAmount, 10300);
+    assert.equal(r.tutorAmount, 0);
+    assert.equal(r.tutorPenalty, 0);
+  }
+});
+
+test("late tutor cancel: student gets everything, tutor loses 25% of their share", () => {
+  const r = cancellationRefund({ payment: at("2026-12-20T12:00:00Z"), cancelledBy: "tutor", now });
   assert.equal(r.refundAmount, 10300);
   assert.equal(r.tutorAmount, 0);
+  assert.equal(r.tutorPenalty, 2125);
 });
 
-test("student cancel 12h+ ahead refunds everything", () => {
-  const r = cancellationRefund({ payment: { ...payment, scheduledAt: new Date("2026-12-20T22:00:00Z") }, cancelledBy: "student", now });
-  assert.equal(r.refundAmount, 10300);
-});
-
-test("late student cancel refunds half the lesson", () => {
-  const r = cancellationRefund({ payment: { ...payment, scheduledAt: new Date("2026-12-20T15:00:00Z") }, cancelledBy: "student", now });
-  assert.equal(r.refundAmount, 5000);
-  assert.equal(r.tutorAmount, 4250);
+test("late student cancel: 75% of the lesson back, tutor keeps 25% of their share", () => {
+  const r = cancellationRefund({ payment: at("2026-12-20T12:59:00Z"), cancelledBy: "student", now });
+  assert.equal(r.refundAmount, 7500);
+  assert.equal(r.tutorAmount, 2125);
+  assert.equal(r.tutorPenalty, 0);
 });
 
 test("no refund after the class started, and never more than what is left", () => {
-  const r = cancellationRefund({ payment: { ...payment, scheduledAt: new Date("2026-12-20T09:30:00Z") }, cancelledBy: "student", now });
+  const r = cancellationRefund({ payment: at("2026-12-20T09:30:00Z"), cancelledBy: "student", now });
   assert.equal(r.refundAmount, 0);
-  const t = cancellationRefund({ payment: { ...payment, refundAmount: 10000, scheduledAt: new Date("2026-12-21T09:30:00Z") }, cancelledBy: "tutor", now });
+  assert.equal(r.tutorAmount, 8500);
+  const t = cancellationRefund({ payment: { ...at("2026-12-21T09:30:00Z"), refundAmount: 10000 }, cancelledBy: "tutor", now });
   assert.equal(t.refundAmount, 300);
+});
+
+test("late window is 3 hours", () => {
+  assert.equal(isLateChange(new Date("2026-12-20T13:00:00Z"), now), false);
+  assert.equal(isLateChange(new Date("2026-12-20T12:59:00Z"), now), true);
 });
 
 test("payout is released a day after the class ends", () => {

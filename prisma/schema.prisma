@@ -662,6 +662,15 @@ model Payment {
   payoutReleaseAt DateTime?
   paidOutAt       DateTime?
   payoutNote      String?
+  /// Taken from the tutor's later payouts after a late cancel, late move or no-show.
+  tutorPenalty    Int           @default(0)
+  penaltyReason   String?
+  /// How much of the penalty has been taken off later payouts.
+  penaltyPaid     Int           @default(0)
+  /// When the tutor opened the class, so it really took place.
+  classHeldAt     DateTime?
+  /// Penalties taken off this payout before it was sent.
+  payoutDeducted  Int           @default(0)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 

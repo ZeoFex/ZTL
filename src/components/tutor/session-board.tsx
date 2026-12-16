@@ -218,6 +218,12 @@ function BookingScheduleActions({
 
   const reschedule = async () => {
     if (!chosen) return;
+    if (
+      !window.confirm(
+        "Move this class? If it starts in less than 3 hours, 25% of your share for it comes off your next payout."
+      )
+    )
+      return;
     setBusy(true);
     try {
       const response = await fetch(`/api/tutoring-sessions/${sessionId}`, {
@@ -239,7 +245,12 @@ function BookingScheduleActions({
   };
 
   const cancel = async () => {
-    if (!window.confirm("Cancel this booking for every student in the hour?")) return;
+    if (
+      !window.confirm(
+        "Cancel this booking for every student in the hour? Paying students get a full refund. If the class starts in less than 3 hours, 25% of your share for it comes off your next payout."
+      )
+    )
+      return;
     const response = await fetch(`/api/tutoring-sessions/${sessionId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

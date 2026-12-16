@@ -22,12 +22,18 @@ export async function GET(request: Request) {
       : filter === "refunds"
         ? { refundAmount: { gt: 0 } }
         : filter === "payouts"
-          ? { payoutStatus: "HELD" as const, payoutReleaseAt: { lte: now }, tutorAmount: { gt: 0 } }
+          ? {
+              payoutStatus: "HELD" as const,
+              payoutReleaseAt: { lte: now },
+              tutorAmount: { gt: 0 },
+              classHeldAt: { not: null },
+            }
           : filter === "problems"
             ? {
                 OR: [
                   { failureReason: { not: null }, status: { in: ["PAID" as const, "PARTLY_REFUNDED" as const] } },
                   { status: "PAID" as const, sessionId: null },
+                  { payoutStatus: "HELD" as const, payoutReleaseAt: { lte: now }, classHeldAt: null },
                 ],
               }
             : { status: { not: "ABANDONED" as const } };
@@ -39,10 +45,24 @@ export async function GET(request: Request) {
       _sum: { totalAmount: true, refundAmount: true, tutorAmount: true },
     }),
   ]);
-  const owed = await prisma.payment.aggregate({
-    where: { payoutStatus: "HELD", tutorAmount: { gt: 0 } },
-    _sum: { tutorAmount: true },
-  });
+  const [owed, penalties] = await Promise.all([
+    prisma.payment.aggregate({
+      where: { payoutStatus: "HELD", tutorAmount: { gt: 0 } },
+      _sum: { tutorAmount: true },
+    }),
+    prisma.payment.aggregate({
+      where: { tutorPenalty: { gt: 0 } },
+      _sum: { tutorPenalty: true, penaltyPaid: true },
+    }),
+  ]);
+  const penaltiesOwed = (penalties._sum.tutorPenalty ?? 0) - (penalties._sum.penaltyPaid ?? 0);
+  const penaltyByTutor = new Map<string, number>();
+  for (const row of await prisma.payment.findMany({
+    where: { tutorPenalty: { gt: 0 } },
+    select: { tutorId: true, tutorPenalty: true, penaltyPaid: true },
+  })) {
+    penaltyByTutor.set(row.tutorId, (penaltyByTutor.get(row.tutorId) ?? 0) + row.tutorPenalty - row.penaltyPaid);
+  }
   const names = await namesFor(rows.flatMap((row) => [row.studentId, row.tutorId]));
   const tutorIds = [...new Set(rows.map((row) => row.tutorId))];
   const accounts = await prisma.tutorProfile.findMany({
@@ -65,13 +85,18 @@ export async function GET(request: Request) {
         refunded: sums._sum.refundAmount ?? 0,
         // What ZTL keeps after refunds and tutor shares, before Paystack's 1.95%.
         ztlEarned:
-          (sums._sum.totalAmount ?? 0) - (sums._sum.refundAmount ?? 0) - (sums._sum.tutorAmount ?? 0),
-        owedToTutors: owed._sum.tutorAmount ?? 0,
+          (sums._sum.totalAmount ?? 0) -
+          (sums._sum.refundAmount ?? 0) -
+          (sums._sum.tutorAmount ?? 0) +
+          (penalties._sum.penaltyPaid ?? 0),
+        owedToTutors: Math.max(0, (owed._sum.tutorAmount ?? 0) - penaltiesOwed),
+        penaltiesOwed,
       },
       payments: rows.map((row) => {
         const account = accountByTutor.get(row.tutorId);
         return {
           ...serializePayment(row, names, now),
+          tutorPenaltiesOwed: penaltyByTutor.get(row.tutorId) ?? 0,
           payoutAccount: account?.payoutAccountNumber
             ? `${account.payoutMethod === "BANK" ? "Bank" : "MoMo"} · ${account.payoutProvider ?? ""} · ${account.payoutAccountName ?? ""} · ${account.payoutAccountNumber}`
             : null,

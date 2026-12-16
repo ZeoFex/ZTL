@@ -1,3 +1,4 @@
+import { markPaidClassHeld } from "@/lib/payments/service";
 import { markSessionActive } from "@/lib/classroom-access";
 import { resolveClassroomActor } from "@/lib/classroom-connection";
 import { readFloor } from "@/lib/classroom-floor-store";
@@ -54,6 +55,9 @@ export async function issueClassroomToken(
   });
 
   if (role === "tutor") {
+    await markPaidClassHeld(resolved.actor.session.id).catch((error) =>
+      console.error("Could not mark paid class as held:", error)
+    );
     const started = await markSessionActive(room);
     if (started) {
       await notifyBookedStudentsSessionStarted(room).catch((error) => {

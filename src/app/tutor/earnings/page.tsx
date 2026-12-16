@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/select";
 import {
   COMMISSION_RATE,
+  FREE_CHANGE_HOURS,
+  LATE_PENALTY_RATE,
   MIN_HOURLY_RATE_GHS,
   PAYOUT_HOLD_HOURS,
   formatPesewas,
@@ -35,6 +37,9 @@ type EarningRow = {
   payoutLabel: string;
   payoutReleaseAt: string | null;
   paidOutAt: string | null;
+  tutorPenalty: number;
+  penaltyReason: string | null;
+  payoutDeducted: number;
 };
 
 type Pricing = {
@@ -61,7 +66,7 @@ function payoutVariant(label: string) {
 
 export default function TutorEarningsPage() {
   const [rows, setRows] = useState<EarningRow[] | null>(null);
-  const [totals, setTotals] = useState({ onHold: 0, ready: 0, paidOut: 0 });
+  const [totals, setTotals] = useState({ onHold: 0, ready: 0, paidOut: 0, penaltiesOwed: 0 });
   const [pricing, setPricing] = useState<Pricing | null>(null);
   const [rate, setRate] = useState("");
   const [saving, setSaving] = useState(false);
@@ -120,9 +125,14 @@ export default function TutorEarningsPage() {
     <>
       <TutorPageHeader
         title="Earnings"
-        description={`Students pay when they book. Your share is held until ${PAYOUT_HOLD_HOURS} hours after each class, then ZTL pays it to your account.`}
+        description={`Students pay when they book. Once you've taught the class, your share is held ${PAYOUT_HOLD_HOURS} hours for complaints, then ZTL pays it to your account. Cancelling or moving a class less than ${FREE_CHANGE_HOURS} hours before it starts, or not showing up, costs ${Math.round(LATE_PENALTY_RATE * 100)}% of your share, taken from your next payout.`}
       />
 
+      {totals.penaltiesOwed > 0 && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          {formatPesewas(totals.penaltiesOwed)} in late-change penalties will come off your next payout.
+        </div>
+      )}
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         {[
           { label: "On hold", value: totals.onHold, hint: "Classes not finished yet, or within 24 hours" },
@@ -258,6 +268,17 @@ export default function TutorEarningsPage() {
                     {formatPesewas(row.commission)}
                     {row.label !== "Paid" ? ` · ${row.label}` : ""}
                   </p>
+                  {row.tutorPenalty > 0 && (
+                    <p className="text-xs text-amber-800">
+                      Penalty {formatPesewas(row.tutorPenalty)}
+                      {row.penaltyReason ? ` · ${row.penaltyReason}` : ""}
+                    </p>
+                  )}
+                  {row.payoutDeducted > 0 && (
+                    <p className="text-xs text-slate-500">
+                      {formatPesewas(row.payoutDeducted)} of penalties taken off this payout
+                    </p>
+                  )}
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-semibold tabular-nums text-slate-900">{formatPesewas(row.tutorAmount)}</p>
