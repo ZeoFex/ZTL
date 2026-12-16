@@ -1,4 +1,31 @@
-import type { WhiteboardStroke } from "@/lib/whiteboard";
+import { isShapeTool, type BoardBackground, type WhiteboardStroke } from "@/lib/whiteboard";
+
+const PAPER = "#ffffff";
+const RULE = "#e2e8f0";
+const DOT = "#cbd5e1";
+
+function lineWidthFor(stroke: WhiteboardStroke, width: number) {
+  if (stroke.tool === "eraser") return Math.max(10, stroke.width * width);
+  if (stroke.tool === "highlighter") return Math.max(10, stroke.width * width * 3);
+  return Math.max(1.5, stroke.width * width);
+}
+
+function drawArrowHead(
+  ctx: CanvasRenderingContext2D,
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  size: number
+) {
+  const angle = Math.atan2(toY - fromY, toX - fromX);
+  ctx.beginPath();
+  ctx.moveTo(toX, toY);
+  ctx.lineTo(toX - size * Math.cos(angle - Math.PI / 7), toY - size * Math.sin(angle - Math.PI / 7));
+  ctx.moveTo(toX, toY);
+  ctx.lineTo(toX - size * Math.cos(angle + Math.PI / 7), toY - size * Math.sin(angle + Math.PI / 7));
+  ctx.stroke();
+}
 
 export function drawStroke(
   ctx: CanvasRenderingContext2D,
@@ -12,19 +39,105 @@ export function drawStroke(
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.lineWidth = Math.max(stroke.tool === "eraser" ? 8 : 1.5, stroke.width * width);
-  ctx.globalCompositeOperation = "source-over";
-  ctx.strokeStyle = stroke.tool === "eraser" ? "#ffffff" : stroke.color;
-  ctx.beginPath();
-  ctx.moveTo(points[0].x * width, points[0].y * height);
-  if (points.length === 1) {
-    ctx.lineTo(points[0].x * width + 0.01, points[0].y * height + 0.01);
-  } else {
-    for (let i = 1; i < points.length; i += 1) {
-      ctx.lineTo(points[i].x * width, points[i].y * height);
+  ctx.lineWidth = lineWidthFor(stroke, width);
+  ctx.strokeStyle = stroke.color;
+  ctx.globalCompositeOperation = stroke.tool === "eraser" ? "destination-out" : "source-over";
+  if (stroke.tool === "eraser") ctx.strokeStyle = "#000000";
+  if (stroke.tool === "highlighter") {
+    ctx.globalAlpha = 0.32;
+    ctx.lineCap = "butt";
+  }
+
+  if (isShapeTool(stroke.tool)) {
+    const start = points[0];
+    const end = points[points.length - 1];
+    const x1 = start.x * width;
+    const y1 = start.y * height;
+    const x2 = end.x * width;
+    const y2 = end.y * height;
+    ctx.beginPath();
+    if (stroke.tool === "rect") {
+      ctx.rect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+    } else if (stroke.tool === "ellipse") {
+      ctx.ellipse(
+        (x1 + x2) / 2,
+        (y1 + y2) / 2,
+        Math.max(1, Math.abs(x2 - x1) / 2),
+        Math.max(1, Math.abs(y2 - y1) / 2),
+        0,
+        0,
+        Math.PI * 2
+      );
+    } else {
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
     }
+    ctx.stroke();
+    if (stroke.tool === "arrow") {
+      drawArrowHead(ctx, x1, y1, x2, y2, Math.max(12, ctx.lineWidth * 4));
+    }
+    ctx.restore();
+    return;
+  }
+
+  ctx.beginPath();
+  const px = (i: number) => points[i].x * width;
+  const py = (i: number) => points[i].y * height;
+  ctx.moveTo(px(0), py(0));
+  if (points.length === 1) {
+    ctx.lineTo(px(0) + 0.01, py(0) + 0.01);
+  } else if (points.length === 2) {
+    ctx.lineTo(px(1), py(1));
+  } else {
+    // Curve through the midpoints for smooth handwriting instead of jagged segments.
+    for (let i = 1; i < points.length - 1; i += 1) {
+      const midX = (px(i) + px(i + 1)) / 2;
+      const midY = (py(i) + py(i + 1)) / 2;
+      ctx.quadraticCurveTo(px(i), py(i), midX, midY);
+    }
+    const last = points.length - 1;
+    ctx.lineTo(px(last), py(last));
   }
   ctx.stroke();
+  ctx.restore();
+}
+
+/** Paper and an optional pattern, drawn behind ink that is already on the canvas. */
+function paintPaperBehind(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  background: BoardBackground
+) {
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-over";
+  if (background === "lines" || background === "grid") {
+    ctx.strokeStyle = RULE;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const step = background === "lines" ? 36 : 32;
+    for (let y = step; y < height; y += step) {
+      ctx.moveTo(0, Math.round(y) + 0.5);
+      ctx.lineTo(width, Math.round(y) + 0.5);
+    }
+    if (background === "grid") {
+      for (let x = step; x < width; x += step) {
+        ctx.moveTo(Math.round(x) + 0.5, 0);
+        ctx.lineTo(Math.round(x) + 0.5, height);
+      }
+    }
+    ctx.stroke();
+  } else if (background === "dots") {
+    ctx.fillStyle = DOT;
+    const step = 28;
+    for (let y = step; y < height; y += step) {
+      for (let x = step; x < width; x += step) {
+        ctx.fillRect(x - 1, y - 1, 2, 2);
+      }
+    }
+  }
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, width, height);
   ctx.restore();
 }
 
@@ -33,39 +146,26 @@ function paintPage(
   width: number,
   height: number,
   strokes: WhiteboardStroke[],
-  pageLabel: string | null
+  pageLabel: string | null,
+  background: BoardBackground
 ) {
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, width, height);
-  ctx.save();
-  ctx.strokeStyle = "#e7e5e4";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  const step = 32;
-  for (let x = step; x < width; x += step) {
-    ctx.moveTo(x + 0.5, 0);
-    ctx.lineTo(x + 0.5, height);
-  }
-  for (let y = step; y < height; y += step) {
-    ctx.moveTo(0, y + 0.5);
-    ctx.lineTo(width, y + 0.5);
-  }
-  ctx.stroke();
-  ctx.restore();
+  // Ink first, so the eraser removes ink only; the paper goes in behind it.
+  ctx.clearRect(0, 0, width, height);
+  for (const stroke of strokes) drawStroke(ctx, width, height, stroke);
+  paintPaperBehind(ctx, width, height, background);
 
   if (pageLabel) {
-    ctx.fillStyle = "#a8a29e";
+    ctx.fillStyle = "#94a3b8";
     ctx.font = "20px sans-serif";
     ctx.fillText(pageLabel, 24, 32);
   }
-
-  for (const stroke of strokes) drawStroke(ctx, width, height, stroke);
 }
 
 export function paintBoard(
   canvas: HTMLCanvasElement,
   strokes: WhiteboardStroke[],
-  live: WhiteboardStroke | null
+  live: WhiteboardStroke | null,
+  background: BoardBackground = "plain"
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -83,8 +183,14 @@ export function paintBoard(
   }
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
-  paintPage(ctx, width, height, live ? [...strokes, live] : strokes, null);
+  paintPage(ctx, width, height, live ? [...strokes, live] : strokes, null, background);
+}
+
+async function canvasFile(canvas: HTMLCanvasElement, name: string, type: string, quality?: number) {
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((result) => resolve(result), type, quality);
+  });
+  return blob ? new File([blob], name, { type }) : null;
 }
 
 export async function renderWhiteboardJpeg(pages: WhiteboardStroke[][]): Promise<File | null> {
@@ -98,16 +204,33 @@ export async function renderWhiteboardJpeg(pages: WhiteboardStroke[][]): Promise
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
+  // Each page is painted on its own canvas so the eraser cannot reach other pages.
+  const page = document.createElement("canvas");
+  page.width = width;
+  page.height = height;
+  const pageCtx = page.getContext("2d");
+  if (!pageCtx) return null;
   pages.forEach((strokes, index) => {
-    ctx.save();
-    ctx.translate(0, index * height);
-    paintPage(ctx, width, height, strokes, `Page ${index + 1}`);
-    ctx.restore();
+    paintPage(pageCtx, width, height, strokes, `Page ${index + 1}`, "plain");
+    ctx.drawImage(page, 0, index * height);
   });
 
-  const blob = await new Promise<Blob | null>((resolve) => {
-    canvas.toBlob((result) => resolve(result), "image/jpeg", 0.86);
-  });
-  if (!blob) return null;
-  return new File([blob], "whiteboard.jpg", { type: "image/jpeg" });
+  return canvasFile(canvas, "whiteboard.jpg", "image/jpeg", 0.86);
+}
+
+/** One page as a PNG, for "Download page". */
+export async function renderWhiteboardPagePng(
+  strokes: WhiteboardStroke[],
+  background: BoardBackground,
+  pageNumber: number
+): Promise<File | null> {
+  const width = 1400;
+  const height = 1960;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  paintPage(ctx, width, height, strokes, null, background);
+  return canvasFile(canvas, `whiteboard-page-${pageNumber}.png`, "image/png");
 }
