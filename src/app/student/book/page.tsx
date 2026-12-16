@@ -322,7 +322,7 @@ function BookSessionContent() {
                   <span className="tabular-nums">{formatPesewas(lessonPrice.totalAmount)}</span>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">
-                  Pay by mobile money or card on Paystack. Cancel 12+ hours before for a full refund.
+                  Pay by mobile money or card on Paystack. Cancel 3+ hours before for a full refund.
                 </p>
               </div>
             )}

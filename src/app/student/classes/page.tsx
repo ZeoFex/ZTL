@@ -91,7 +91,7 @@ function SessionList({
                     onClick={async () => {
                       if (
                         !window.confirm(
-                          "Cancel this booking? If you paid, you get a full refund when you cancel 12 hours or more before the class, and half the lesson price back if it is later."
+                          "Cancel this booking? If you paid, you get a full refund when you cancel 3 hours or more before the class. Later than that, you get 75% of the lesson price back."
                         )
                       )
                         return;

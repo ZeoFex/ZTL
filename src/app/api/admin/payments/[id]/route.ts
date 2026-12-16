@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSuperAdmin } from "@/lib/admin-auth";
-import { refundPayment } from "@/lib/payments/service";
+import { tutorLatePenalty } from "@/lib/payments/fees";
+import { markPayoutSent, refundPayment } from "@/lib/payments/service";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,10 @@ const schema = z.discriminatedUnion("action", [
     reason: z.string().trim().min(3).max(200),
     /** Leave the tutor nothing (e.g. tutor did not show up). */
     clearTutorShare: z.boolean().optional(),
+  }),
+  z.object({
+    /** The tutor never opened the class: full refund and the late penalty. */
+    action: z.literal("tutor-no-show"),
   }),
   z.object({
     action: z.literal("mark-paid-out"),
@@ -56,12 +61,25 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: true, refunded: result.refunded });
   }
 
-  const done = await prisma.payment.updateMany({
-    where: { id, payoutStatus: "HELD", tutorAmount: { gt: 0 } },
-    data: { payoutStatus: "PAID_OUT", paidOutAt: new Date(), payoutNote: parsed.data.note || null },
-  });
-  if (done.count === 0) {
-    return NextResponse.json({ error: "Nothing is owed to the tutor for this payment" }, { status: 409 });
+  if (parsed.data.action === "tutor-no-show") {
+    if (payment.status !== "PAID" && payment.status !== "PARTLY_REFUNDED") {
+      return NextResponse.json({ error: "Only paid payments can be refunded" }, { status: 409 });
+    }
+    if (payment.classHeldAt) {
+      return NextResponse.json({ error: "The tutor opened this class, so it was not a no-show" }, { status: 409 });
+    }
+    const result = await refundPayment({
+      payment,
+      amount: payment.totalAmount - payment.refundAmount,
+      reason: "Tutor did not show up",
+      tutorAmount: 0,
+      tutorPenalty: tutorLatePenalty(payment.tutorAmount),
+    });
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: 502 });
+    return NextResponse.json({ ok: true, refunded: result.refunded });
   }
-  return NextResponse.json({ ok: true });
+
+  const sent = await markPayoutSent(id, parsed.data.note || null);
+  if (!sent.ok) return NextResponse.json({ error: sent.error }, { status: 409 });
+  return NextResponse.json(sent);
 }

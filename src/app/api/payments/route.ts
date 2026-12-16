@@ -52,6 +52,9 @@ export async function GET() {
             payoutLabel: view.payoutLabel,
             payoutReleaseAt: view.payoutReleaseAt,
             paidOutAt: view.paidOutAt,
+            tutorPenalty: view.tutorPenalty,
+            penaltyReason: view.penaltyReason,
+            payoutDeducted: view.payoutDeducted,
           };
         }),
       },

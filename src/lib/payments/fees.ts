@@ -7,8 +7,10 @@ export const SERVICE_FEE_RATE = 0.03;
 export const MIN_SERVICE_FEE = 200; // GH₵2
 export const MIN_HOURLY_RATE_GHS = 10;
 export const MAX_HOURLY_RATE_GHS = 2000;
-/** A student who cancels this close to the class gets half the lesson back. */
-export const FREE_CANCEL_HOURS = 12;
+/** Cancelling or moving a class this close to its start costs a penalty. */
+export const FREE_CHANGE_HOURS = 3;
+/** Share of the lesson kept (student) or taken from earnings (tutor) when late. */
+export const LATE_PENALTY_RATE = 0.25;
 /** Earnings stay on hold this long after the class ends, for complaints. */
 export const PAYOUT_HOLD_HOURS = 24;
 
@@ -55,17 +57,31 @@ export function hourlyRateError(value: number) {
 export type CancelRefund = {
   /** Pesewas to send back to the student. */
   refundAmount: number;
-  /** What the tutor still earns after the refund. */
+  /** What the tutor still earns from this payment after the refund. */
   tutorAmount: number;
+  /** Taken from the tutor's later payouts. */
+  tutorPenalty: number;
   reason: string;
 };
 
+/** Is this change inside the penalty window before the class? */
+export function isLateChange(scheduledAt: Date, now = new Date()) {
+  return scheduledAt.getTime() - now.getTime() < FREE_CHANGE_HOURS * 3_600_000;
+}
+
+/** The penalty a tutor pays for a late cancel, late move or no-show. */
+export function tutorLatePenalty(tutorAmount: number) {
+  return Math.round(tutorAmount * LATE_PENALTY_RATE);
+}
+
 /**
  * What happens to a paid lesson when it is cancelled.
- * - Tutor cancels: full refund, including the service fee.
- * - Student cancels 12+ hours ahead: full refund.
- * - Student cancels later: half the lesson back; the tutor keeps half their share.
- * - After the class started: nothing back (support can still refund by hand).
+ * - Either side, 3+ hours before: full refund, no penalty.
+ * - Tutor, later (or no-show): full refund to the student, and 25% of the
+ *   tutor's share comes off their next payout.
+ * - Student, later but before the start: 75% of the lesson back; the tutor
+ *   keeps 25% of their share for holding the slot. The service fee is kept.
+ * - Student, after the start: nothing back (a no-show pays in full).
  */
 export function cancellationRefund(params: {
   payment: Pick<LessonPrice, "lessonAmount" | "totalAmount" | "tutorAmount"> & {
@@ -79,21 +95,33 @@ export function cancellationRefund(params: {
   const now = params.now ?? new Date();
   const already = payment.refundAmount ?? 0;
   const left = Math.max(0, payment.totalAmount - already);
+  const late = isLateChange(payment.scheduledAt, now);
+
   if (cancelledBy === "tutor") {
-    return { refundAmount: left, tutorAmount: 0, reason: "Tutor cancelled the class" };
-  }
-  const hoursLeft = (payment.scheduledAt.getTime() - now.getTime()) / 3_600_000;
-  if (hoursLeft >= FREE_CANCEL_HOURS) {
-    return { refundAmount: left, tutorAmount: 0, reason: "Student cancelled 12+ hours before" };
-  }
-  if (hoursLeft > 0) {
     return {
-      refundAmount: Math.min(left, Math.round(payment.lessonAmount / 2)),
-      tutorAmount: Math.round(payment.tutorAmount / 2),
-      reason: "Student cancelled less than 12 hours before",
+      refundAmount: left,
+      tutorAmount: 0,
+      tutorPenalty: late ? tutorLatePenalty(payment.tutorAmount) : 0,
+      reason: late ? "Tutor cancelled less than 3 hours before" : "Tutor cancelled the class",
     };
   }
-  return { refundAmount: 0, tutorAmount: payment.tutorAmount, reason: "Class had already started" };
+  if (!late) {
+    return { refundAmount: left, tutorAmount: 0, tutorPenalty: 0, reason: "Student cancelled 3+ hours before" };
+  }
+  if (payment.scheduledAt.getTime() > now.getTime()) {
+    return {
+      refundAmount: Math.min(left, payment.lessonAmount - Math.round(payment.lessonAmount * LATE_PENALTY_RATE)),
+      tutorAmount: Math.round(payment.tutorAmount * LATE_PENALTY_RATE),
+      tutorPenalty: 0,
+      reason: "Student cancelled less than 3 hours before",
+    };
+  }
+  return {
+    refundAmount: 0,
+    tutorAmount: payment.tutorAmount,
+    tutorPenalty: 0,
+    reason: "Class had already started",
+  };
 }
 
 export function payoutReleaseAt(scheduledAt: Date, durationMinutes: number) {

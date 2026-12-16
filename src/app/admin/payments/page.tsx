@@ -17,8 +17,8 @@ import {
 import { formatPesewas } from "@/lib/payments/fees";
 import type { PaymentView } from "@/lib/payments/views";
 
-type AdminPayment = PaymentView & { payoutAccount: string | null };
-type Totals = { collected: number; refunded: number; ztlEarned: number; owedToTutors: number };
+type AdminPayment = PaymentView & { payoutAccount: string | null; tutorPenaltiesOwed: number };
+type Totals = { collected: number; refunded: number; ztlEarned: number; owedToTutors: number; penaltiesOwed: number };
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -106,12 +106,26 @@ export default function AdminPaymentsPage() {
   };
 
   const markPaid = (row: AdminPayment) => {
+    const deduct = Math.min(row.tutorPenaltiesOwed, row.tutorAmount);
+    const send = row.tutorAmount - deduct;
     const note = window.prompt(
-      `Record that ${formatPesewas(row.tutorAmount)} was sent to ${row.tutorName}? Add a note, such as the MoMo transaction ID.`,
+      `Send ${formatPesewas(send)} to ${row.tutorName}${
+        deduct > 0 ? ` (${formatPesewas(row.tutorAmount)} minus ${formatPesewas(deduct)} in penalties)` : ""
+      }, then record it here. Add a note, such as the MoMo transaction ID.`,
       ""
     );
     if (note === null) return;
     void act(row, { action: "mark-paid-out", note }, "Marked as paid to the tutor");
+  };
+
+  const noShow = (row: AdminPayment) => {
+    if (
+      !window.confirm(
+        `Refund ${row.studentName} in full because ${row.tutorName} did not show up? 25% of the tutor's share is recorded as a penalty.`
+      )
+    )
+      return;
+    void act(row, { action: "tutor-no-show" }, "Refunded; tutor penalty recorded");
   };
 
   const exportCsv = () => {
@@ -168,12 +182,13 @@ export default function AdminPaymentsPage() {
       )}
 
       {totals && (
-        <div className="mb-4 grid gap-3 sm:grid-cols-4">
+        <div className="mb-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {[
             ["Collected", totals.collected],
             ["Refunded", totals.refunded],
             ["ZTL fees and commission", totals.ztlEarned],
             ["Owed to tutors", totals.owedToTutors],
+            ["Tutor penalties owed", totals.penaltiesOwed],
           ].map(([label, value]) => (
             <div key={label as string} className="rounded-xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-medium text-slate-500">{label}</p>
@@ -252,11 +267,25 @@ export default function AdminPaymentsPage() {
                       {row.payoutLabel === "Ready to pay" && (
                         <p className="max-w-[220px] text-xs text-slate-500">{row.payoutAccount ?? "No payout account yet"}</p>
                       )}
+                      {row.tutorPenalty > 0 && (
+                        <p className="max-w-[220px] text-xs text-amber-800">
+                          Penalty {formatPesewas(row.tutorPenalty)}
+                          {row.penaltyReason ? ` · ${row.penaltyReason}` : ""}
+                        </p>
+                      )}
+                      {row.payoutDeducted > 0 && (
+                        <p className="text-xs text-slate-500">−{formatPesewas(row.payoutDeducted)} penalties deducted</p>
+                      )}
                     </TableCell>
                     <TableCell className="space-x-2 text-right">
                       {row.payoutLabel === "Ready to pay" && (
                         <Button size="sm" className="rounded-full" disabled={busy === row.id} onClick={() => markPaid(row)}>
                           Mark paid
+                        </Button>
+                      )}
+                      {row.payoutLabel === "Class not held" && refundable && (
+                        <Button size="sm" variant="destructive" className="rounded-full" disabled={busy === row.id} onClick={() => noShow(row)}>
+                          Tutor no-show
                         </Button>
                       )}
                       {refundable && (
