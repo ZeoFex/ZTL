@@ -6,6 +6,8 @@ import { isKnownTimeZone } from "@/lib/availability";
 import { sendTimeRequestToTutor } from "@/lib/email/time-request";
 import { tutorTeachesSubject } from "@/lib/lectures";
 import { displayUserName } from "@/lib/portal-data";
+import { priceLesson, tutorCharges } from "@/lib/payments/fees";
+import { paymentsEnabled } from "@/lib/payments/paystack";
 import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/report-error";
 import {
@@ -136,6 +138,15 @@ export async function GET() {
   });
 
   const ids = [...new Set(rows.flatMap((row) => [row.studentId, row.tutorId]))];
+  const charging = paymentsEnabled()
+    ? await prisma.tutorProfile.findMany({
+        where: {
+          userId: { in: [...new Set(rows.filter((row) => row.status === "ACCEPTED" && !row.sessionId).map((row) => row.tutorId))] },
+        },
+        select: { userId: true, hourlyRate: true },
+      })
+    : [];
+  const rateByTutor = new Map(charging.map((row) => [row.userId, row.hourlyRate]));
   const people = await prisma.user.findMany({ where: { id: { in: ids } }, select: userSelect });
   const byId = new Map(people.map((person) => [person.id, person]));
   const now = new Date();
@@ -153,6 +164,7 @@ export async function GET() {
           responseNote: row.responseNote,
           status: isExpired(row, now) ? "EXPIRED" : row.status,
           sessionId: row.sessionId,
+          payment: paymentDue(row, rateByTutor.get(row.tutorId), now),
           createdAt: row.createdAt.toISOString(),
           otherName: other ? displayUserName(other) : "Unknown",
           otherImage: other?.image ?? null,
@@ -161,4 +173,17 @@ export async function GET() {
     },
     { headers: { "Cache-Control": "no-store" } }
   );
+}
+
+/** An accepted request with no class yet is waiting for the student to pay. */
+function paymentDue(
+  row: { status: string; sessionId: string | null; proposedAt: Date; durationMinutes: number },
+  hourlyRate: number | null | undefined,
+  now: Date
+) {
+  if (row.status !== "ACCEPTED" || row.sessionId || !tutorCharges(hourlyRate)) return null;
+  return {
+    total: priceLesson(hourlyRate!, row.durationMinutes).totalAmount,
+    state: row.proposedAt.getTime() > now.getTime() ? ("due" as const) : ("expired" as const),
+  };
 }

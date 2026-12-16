@@ -47,13 +47,13 @@ enum RecommenderTitle {
 }
 
 model User {
-  id              String    @id @default(cuid())
+  id              String     @id @default(cuid())
   name            String?
   firstName       String?
   middleName      String?
   lastName        String?
   dateOfBirth     DateTime?
-  email           String    @unique
+  email           String     @unique
   emailVerified   DateTime?
   phone           String?
   country         String?
@@ -62,41 +62,41 @@ model User {
   termsAcceptedAt DateTime?
   image           String?
   passwordHash    String?
-  role            Role      @default(STUDENT)
+  role            Role       @default(STUDENT)
   adminTier       AdminTier?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
 
   accounts       Account[]
   sessions       Session[]
   tutorProfile   TutorProfile?
   studentProfile StudentProfile?
 
-  tutoringSessionsAsStudent TutoringSession[] @relation("StudentTutoringSessions")
-  tutoringSessionsAsTutor   TutoringSession[] @relation("TutorTutoringSessions")
+  tutoringSessionsAsStudent TutoringSession[]    @relation("StudentTutoringSessions")
+  tutoringSessionsAsTutor   TutoringSession[]    @relation("TutorTutoringSessions")
   sessionParticipations     SessionParticipant[] @relation("SessionParticipants")
 
   conversationsAsStudent TutorStudentConversation[] @relation("ConversationStudent")
   conversationsAsTutor   TutorStudentConversation[] @relation("ConversationTutor")
   sentMessages           StoredMessage[]            @relation("MessageSender")
 
-  studyMaterialsAsTutor    StudyMaterial[] @relation("TutorStudyMaterials")
-  materialSharesReceived   MaterialShare[] @relation("StudentMaterialShares")
+  studyMaterialsAsTutor  StudyMaterial[] @relation("TutorStudyMaterials")
+  materialSharesReceived MaterialShare[] @relation("StudentMaterialShares")
 
   lectureSubjects LectureSubject[] @relation("TutorLectureSubjects")
   lectureVideos   LectureVideo[]   @relation("TutorLectureVideos")
 
   availabilitySlots TutorAvailabilitySlot[]
 
-  sessionRecordingsUploaded SessionRecording[]        @relation("RecordingUploader")
-  recordingDownloadRequests RecordingDownloadRequest[] @relation("RecordingDownloadRequester")
+  sessionRecordingsUploaded  SessionRecording[]         @relation("RecordingUploader")
+  recordingDownloadRequests  RecordingDownloadRequest[] @relation("RecordingDownloadRequester")
   recordingDownloadsReviewed RecordingDownloadRequest[] @relation("RecordingDownloadReviewer")
 
-  reviewsWritten   SessionReview[]      @relation("ReviewAuthor")
-  reviewsReceived  SessionReview[]      @relation("ReviewTutor")
-  limitRequests    ParticipantLimitRequest[]
-  attendanceRows   SessionAttendance[]  @relation("AttendanceUser")
-  reportsFiled     SessionReport[]      @relation("ReportAuthor")
+  reviewsWritten  SessionReview[]           @relation("ReviewAuthor")
+  reviewsReceived SessionReview[]           @relation("ReviewTutor")
+  limitRequests   ParticipantLimitRequest[]
+  attendanceRows  SessionAttendance[]       @relation("AttendanceUser")
+  reportsFiled    SessionReport[]           @relation("ReportAuthor")
 }
 
 enum TutoringSessionStatus {
@@ -107,24 +107,24 @@ enum TutoringSessionStatus {
 }
 
 model TutoringSession {
-  id          String                @id @default(cuid())
-  roomId      String                @unique
-  studentId   String
-  tutorId     String
-  student     User                  @relation("StudentTutoringSessions", fields: [studentId], references: [id], onDelete: Cascade)
-  tutor       User                  @relation("TutorTutoringSessions", fields: [tutorId], references: [id], onDelete: Cascade)
-  title       String?
-  subject     String?
+  id             String                @id @default(cuid())
+  roomId         String                @unique
+  studentId      String
+  tutorId        String
+  student        User                  @relation("StudentTutoringSessions", fields: [studentId], references: [id], onDelete: Cascade)
+  tutor          User                  @relation("TutorTutoringSessions", fields: [tutorId], references: [id], onDelete: Cascade)
+  title          String?
+  subject        String?
   shareable      Boolean               @default(false)
   status         TutoringSessionStatus @default(SCHEDULED)
   seatLimit      Int                   @default(50)
   recap          String?               @db.Text
   reminderSentAt DateTime?
   scheduledAt    DateTime
-  startedAt   DateTime?
-  endedAt     DateTime?
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
+  startedAt      DateTime?
+  endedAt        DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
 
   storedMessages StoredMessage[]
   recordings     SessionRecording[]
@@ -140,9 +140,9 @@ model TutoringSession {
 }
 
 model TutorAvailabilitySlot {
-  id        String @id @default(cuid())
+  id        String   @id @default(cuid())
   tutorId   String
-  tutor     User   @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  tutor     User     @relation(fields: [tutorId], references: [id], onDelete: Cascade)
   dayOfWeek Int
   minutes   Int
   createdAt DateTime @default(now())
@@ -250,21 +250,21 @@ model SessionReport {
 }
 
 model RecordingDownloadRequest {
-  id              String                  @id @default(cuid())
-  recordingId     String
-  recording       SessionRecording        @relation(fields: [recordingId], references: [id], onDelete: Cascade)
-  requesterId     String
-  requester       User                    @relation("RecordingDownloadRequester", fields: [requesterId], references: [id], onDelete: Cascade)
-  requesterEmail  String
-  status          RecordingDownloadStatus @default(PENDING)
-  accessCode      String?
-  reviewedById    String?
-  reviewedBy      User?                   @relation("RecordingDownloadReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  reviewedAt      DateTime?
-  downloadToken   String?                 @unique
-  downloadedAt    DateTime?
-  createdAt       DateTime                @default(now())
-  updatedAt       DateTime                @updatedAt
+  id             String                  @id @default(cuid())
+  recordingId    String
+  recording      SessionRecording        @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  requesterId    String
+  requester      User                    @relation("RecordingDownloadRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  requesterEmail String
+  status         RecordingDownloadStatus @default(PENDING)
+  accessCode     String?
+  reviewedById   String?
+  reviewedBy     User?                   @relation("RecordingDownloadReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt     DateTime?
+  downloadToken  String?                 @unique
+  downloadedAt   DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
 
   @@index([recordingId, requesterId])
   @@index([status, createdAt])
@@ -277,14 +277,14 @@ enum MessageChannel {
 }
 
 model TutorStudentConversation {
-  id        String   @id @default(cuid())
+  id        String          @id @default(cuid())
   studentId String
   tutorId   String
-  student   User     @relation("ConversationStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  tutor     User     @relation("ConversationTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+  student   User            @relation("ConversationStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  tutor     User            @relation("ConversationTutor", fields: [tutorId], references: [id], onDelete: Cascade)
   messages  StoredMessage[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
 
   @@unique([studentId, tutorId])
   @@index([studentId])
@@ -293,17 +293,17 @@ model TutorStudentConversation {
 }
 
 model StoredMessage {
-  id                String                 @id @default(cuid())
+  id                String                   @id @default(cuid())
   conversationId    String
   conversation      TutorStudentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   senderId          String
-  sender            User                   @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
-  body              String                 @db.Text
+  sender            User                     @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  body              String                   @db.Text
   channel           MessageChannel
   tutoringSessionId String?
-  tutoringSession   TutoringSession?       @relation(fields: [tutoringSessionId], references: [id], onDelete: SetNull)
+  tutoringSession   TutoringSession?         @relation(fields: [tutoringSessionId], references: [id], onDelete: SetNull)
   clientMessageId   String?
-  createdAt         DateTime               @default(now())
+  createdAt         DateTime                 @default(now())
 
   @@unique([conversationId, clientMessageId])
   @@index([conversationId, createdAt])
@@ -323,13 +323,13 @@ model StudentProfile {
 }
 
 model Programme {
-  id        String    @id @default(cuid())
-  name      String    @unique
-  slug      String    @unique
-  active    Boolean   @default(true)
-  sortOrder Int       @default(0)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   subjects Subject[]
   tutors   TutorProfile[]
@@ -365,30 +365,36 @@ model TutorSubject {
 }
 
 model TutorProfile {
-  id                 String                  @id @default(cuid())
-  userId             String                  @unique
-  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  bio                String?
-  subjects           String[]                @default([])
-  programmeId        String?
-  programme          Programme?              @relation(fields: [programmeId], references: [id], onDelete: SetNull)
-  hourlyRate         Float?
-  experience         String?
-  educationLevel     TutorEducationLevel?
-  institutionName    String?
-  transcriptUrl      String?
-  certificateUrl     String?
-  nationalIdUrl      String?
-  livePhotoUrl       String?
-  onboardingComplete Boolean                 @default(false)
-  verificationStatus TutorVerificationStatus @default(PENDING)
-  verified           Boolean                 @default(false)
-  rating             Float                   @default(0)
-  reviewCount        Int                     @default(0)
-  featuredOnHomepage Boolean                 @default(false)
-  participantLimit   Int                     @default(50)
-  createdAt          DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
+  id                  String                  @id @default(cuid())
+  userId              String                  @unique
+  user                User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio                 String?
+  subjects            String[]                @default([])
+  programmeId         String?
+  programme           Programme?              @relation(fields: [programmeId], references: [id], onDelete: SetNull)
+  hourlyRate          Float?
+  experience          String?
+  educationLevel      TutorEducationLevel?
+  institutionName     String?
+  transcriptUrl       String?
+  certificateUrl      String?
+  nationalIdUrl       String?
+  livePhotoUrl        String?
+  onboardingComplete  Boolean                 @default(false)
+  verificationStatus  TutorVerificationStatus @default(PENDING)
+  verified            Boolean                 @default(false)
+  rating              Float                   @default(0)
+  reviewCount         Int                     @default(0)
+  featuredOnHomepage  Boolean                 @default(false)
+  participantLimit    Int                     @default(50)
+  /// Where ZTL sends the tutor's earnings: "MOMO" or "BANK".
+  payoutMethod        String?
+  /// Mobile money network or bank name.
+  payoutProvider      String?
+  payoutAccountName   String?
+  payoutAccountNumber String?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
 
   tutorSubjects   TutorSubject[]
   recommendations TutorRecommendation[]
@@ -398,13 +404,13 @@ model TutorProfile {
 }
 
 model ParticipantLimitRequest {
-  id             String       @id @default(cuid())
+  id             String    @id @default(cuid())
   tutorId        String
-  tutor          User         @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  tutor          User      @relation(fields: [tutorId], references: [id], onDelete: Cascade)
   requestedLimit Int
-  note           String?      @db.Text
-  status         String       @default("PENDING")
-  createdAt      DateTime     @default(now())
+  note           String?   @db.Text
+  status         String    @default("PENDING")
+  createdAt      DateTime  @default(now())
   reviewedAt     DateTime?
 
   @@index([tutorId, status])
@@ -425,23 +431,23 @@ model TutorSubadminReview {
 }
 
 model TutorRecommendation {
-  id                  String           @id @default(cuid())
-  tutorProfileId      String
-  tutorProfile        TutorProfile     @relation(fields: [tutorProfileId], references: [id], onDelete: Cascade)
-  title               RecommenderTitle
-  recommenderFirstName String
-  recommenderLastName  String
-  departmentName      String
-  recommenderSchoolName String @default("")
-  recommenderEmail    String
-  recommenderPhone    String?
-  message             String?          @db.Text
-  token               String           @unique
-  emailSentAt         DateTime?
-  submittedAt         DateTime?
-  letterUrl           String?
-  letterText          String?          @db.Text
-  createdAt           DateTime         @default(now())
+  id                    String           @id @default(cuid())
+  tutorProfileId        String
+  tutorProfile          TutorProfile     @relation(fields: [tutorProfileId], references: [id], onDelete: Cascade)
+  title                 RecommenderTitle
+  recommenderFirstName  String
+  recommenderLastName   String
+  departmentName        String
+  recommenderSchoolName String           @default("")
+  recommenderEmail      String
+  recommenderPhone      String?
+  message               String?          @db.Text
+  token                 String           @unique
+  emailSentAt           DateTime?
+  submittedAt           DateTime?
+  letterUrl             String?
+  letterText            String?          @db.Text
+  createdAt             DateTime         @default(now())
 
   @@index([tutorProfileId])
 }
@@ -522,20 +528,20 @@ model LectureVideo {
 }
 
 model StudyMaterial {
-  id            String          @id @default(cuid())
-  tutorId       String
-  tutor         User            @relation("TutorStudyMaterials", fields: [tutorId], references: [id], onDelete: Cascade)
-  title         String
-  description   String?
-  fileUrl       String
-  fileName      String
-  mimeType      String?
-  fileSizeBytes Int
+  id                String           @id @default(cuid())
+  tutorId           String
+  tutor             User             @relation("TutorStudyMaterials", fields: [tutorId], references: [id], onDelete: Cascade)
+  title             String
+  description       String?
+  fileUrl           String
+  fileName          String
+  mimeType          String?
+  fileSizeBytes     Int
   tutoringSessionId String?
   tutoringSession   TutoringSession? @relation(fields: [tutoringSessionId], references: [id], onDelete: SetNull)
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-  shares        MaterialShare[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  shares            MaterialShare[]
 
   @@index([tutorId, createdAt])
   @@index([tutoringSessionId])
@@ -554,7 +560,9 @@ model MaterialShare {
   @@index([studentId, sharedAt])
 }
 
-/** Keyed landing / marketing content (JSON payloads). */
+/**
+ * Keyed landing / marketing content (JSON payloads).
+ */
 model CmsEntry {
   key       String   @id
   value     Json
@@ -597,4 +605,69 @@ model SessionTimeRequest {
 
   @@index([tutorId, status])
   @@index([studentId, status])
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  PARTLY_REFUNDED
+  ABANDONED
+}
+
+enum PaymentKind {
+  BOOKING
+  TIME_REQUEST
+}
+
+enum PayoutStatus {
+  HELD
+  PAID_OUT
+  NONE
+}
+
+/// One Paystack checkout for one lesson. Amounts are in pesewas (GH₵1 = 100).
+/// The class is only booked after Paystack confirms the charge.
+model Payment {
+  id              String        @id @default(cuid())
+  reference       String        @unique
+  kind            PaymentKind
+  status          PaymentStatus @default(PENDING)
+  studentId       String
+  tutorId         String
+  timeRequestId   String?
+  sessionId       String?
+  subject         String
+  title           String
+  scheduledAt     DateTime
+  /// "Start now" bookings begin when the payment is confirmed.
+  startNow        Boolean       @default(false)
+  durationMinutes Int           @default(60)
+  timeZone        String?
+  currency        String        @default("GHS")
+  lessonAmount    Int
+  serviceFee      Int
+  totalAmount     Int
+  commission      Int
+  tutorAmount     Int
+  channel         String?
+  paystackId      String?
+  paidAt          DateTime?
+  failureReason   String?
+  refundAmount    Int           @default(0)
+  refundReason    String?
+  refundedAt      DateTime?
+  payoutStatus    PayoutStatus  @default(NONE)
+  payoutReleaseAt DateTime?
+  paidOutAt       DateTime?
+  payoutNote      String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([studentId, createdAt])
+  @@index([tutorId, status])
+  @@index([sessionId])
+  @@index([timeRequestId])
+  @@index([status, createdAt])
 }

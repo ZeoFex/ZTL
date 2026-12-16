@@ -1,13 +1,11 @@
-import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { getAppBaseUrl } from "@/lib/app-url";
-import { buildSessionIcs } from "@/lib/calendar-ics";
-import { sendBookingNotificationEmails } from "@/lib/email/booking";
-import { sendTimeRequestDeclined } from "@/lib/email/time-request";
-import { getOrCreateConversation } from "@/lib/messaging";
-import { tutorParticipantLimit } from "@/lib/participant-limit";
+import { bookRequestedTime, tutorHasClash } from "@/lib/book-session";
+import { sendTimeRequestDeclined, sendTimeRequestPayNow } from "@/lib/email/time-request";
+import { formatPesewas, priceLesson, tutorCharges } from "@/lib/payments/fees";
+import { paymentsEnabled } from "@/lib/payments/paystack";
 import { displayUserName } from "@/lib/portal-data";
 import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/report-error";
@@ -30,7 +28,7 @@ const userSelect = {
   timeZone: true,
 } as const;
 
-/** Tutor accepts or declines; student withdraws. Accepting books the class. */
+/** Tutor accepts or declines; student withdraws. Accepting books the class, or asks the student to pay first. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -90,20 +88,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ ok: true, status: "DECLINED" });
   }
 
-  // Accept: make sure the tutor is free, then book it.
-  const start = timeRequest.proposedAt;
-  const clash = await prisma.tutoringSession.findFirst({
-    where: {
-      tutorId: tutor.id,
-      status: { in: ["SCHEDULED", "ACTIVE"] },
-      scheduledAt: {
-        gt: new Date(start.getTime() - 60 * 60_000),
-        lt: new Date(start.getTime() + timeRequest.durationMinutes * 60_000),
-      },
-    },
-    select: { id: true },
-  });
-  if (clash) {
+  // Accept: make sure the tutor is free, then book it (or ask the student to pay).
+  if (await tutorHasClash(tutor.id, timeRequest.proposedAt, timeRequest.durationMinutes)) {
     return NextResponse.json(
       { error: "You already have a class at that time. Decline and suggest another time." },
       { status: 409 }
@@ -118,46 +104,35 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "This request has already been answered" }, { status: 409 });
   }
 
-  const title = `${timeRequest.subject} with ${tutorName}`;
-  const created = await prisma.tutoringSession.create({
-    data: {
-      roomId: `session-${randomBytes(12).toString("hex")}`,
-      studentId: student.id,
-      tutorId: tutor.id,
-      title,
-      subject: timeRequest.subject,
-      scheduledAt: start,
-      status: "SCHEDULED",
-      shareable: false,
-      seatLimit: await tutorParticipantLimit(tutor.id),
-    },
+  const profile = await prisma.tutorProfile.findUnique({
+    where: { userId: tutor.id },
+    select: { hourlyRate: true },
   });
-  await prisma.sessionTimeRequest.update({ where: { id }, data: { sessionId: created.id } });
-  await getOrCreateConversation(student.id, tutor.id);
-
-  const classroomPath = `/classroom/${created.roomId}`;
-  const classroomUrl = `${getAppBaseUrl()}${classroomPath}`;
-  try {
-    await sendBookingNotificationEmails({
-      student: { email: student.email, name: studentName },
-      tutor: { email: tutor.email, name: tutorName },
-      title,
-      subject: timeRequest.subject,
-      scheduledAt: start,
-      classroomUrl,
-      timeZone: student.timeZone,
-      ics: buildSessionIcs({
-        uid: created.id,
-        title,
-        start,
-        durationMinutes: timeRequest.durationMinutes,
-        url: classroomUrl,
-        description: `${timeRequest.subject} with ${tutorName}`,
-      }),
-    });
-  } catch (error) {
-    reportError("booking-email", error);
+  if (paymentsEnabled() && tutorCharges(profile?.hourlyRate)) {
+    const price = priceLesson(profile!.hourlyRate!, timeRequest.durationMinutes);
+    try {
+      await sendTimeRequestPayNow({
+        to: student.email,
+        studentName,
+        tutorName,
+        subject: timeRequest.subject,
+        proposedAt: timeRequest.proposedAt,
+        timeZone: student.timeZone,
+        total: formatPesewas(price.totalAmount),
+        payUrl: `${getAppBaseUrl()}${routes.student.classes}`,
+      });
+    } catch (error) {
+      reportError("time-request-email", error);
+    }
+    return NextResponse.json({ ok: true, status: "ACCEPTED", awaitingPayment: true });
   }
 
-  return NextResponse.json({ ok: true, status: "ACCEPTED", sessionId: created.id, classroomUrl: classroomPath });
+  const booked = await bookRequestedTime({ timeRequest, student, tutor });
+  if (!booked.ok) return NextResponse.json({ error: booked.error }, { status: booked.status });
+  return NextResponse.json({
+    ok: true,
+    status: "ACCEPTED",
+    sessionId: booked.sessionId,
+    classroomUrl: booked.classroomUrl,
+  });
 }

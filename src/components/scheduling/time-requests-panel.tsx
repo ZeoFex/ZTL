@@ -16,7 +16,13 @@ type TimeRequestRow = {
   responseNote: string | null;
   status: "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED" | "EXPIRED";
   otherName: string;
+  /** Set when the tutor accepted and the student still has to pay. */
+  payment: { total: number; state: "due" | "expired" } | null;
 };
+
+function cedis(pesewas: number) {
+  return new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" }).format(pesewas / 100);
+}
 
 const STATUS_TEXT: Record<TimeRequestRow["status"], string> = {
   PENDING: "Waiting for the tutor",
@@ -83,7 +89,9 @@ export function TimeRequestsPanel({
       if (!res.ok) throw new Error(json.error ?? "Could not update the request");
       toast.success(
         action === "accept"
-          ? "Accepted. The class is booked and you've both been emailed."
+          ? json.awaitingPayment
+            ? "Accepted. The student has been asked to pay; the class is booked once they do."
+            : "Accepted. The class is booked and you've both been emailed."
           : action === "decline"
             ? "Declined. The student has been told."
             : "Request withdrawn."
@@ -95,6 +103,19 @@ export function TimeRequestsPanel({
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update the request");
     } finally {
+      setBusyId(null);
+    }
+  };
+
+  const pay = async (id: string) => {
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/time-requests/${id}/pay`, { method: "POST", credentials: "same-origin" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.checkoutUrl) throw new Error(json.error ?? "Could not start payment");
+      window.location.href = json.checkoutUrl;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not start payment");
       setBusyId(null);
     }
   };
@@ -134,7 +155,13 @@ export function TimeRequestsPanel({
                 )}
               </div>
               <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium", STATUS_STYLE[row.status])}>
-                {role === "tutor" && row.status === "PENDING" ? "Needs your answer" : STATUS_TEXT[row.status]}
+                {role === "tutor" && row.status === "PENDING"
+                  ? "Needs your answer"
+                  : row.payment?.state === "due"
+                    ? "Accepted · pay to book"
+                    : row.payment?.state === "expired"
+                      ? "Accepted · not paid in time"
+                      : STATUS_TEXT[row.status]}
               </span>
             </div>
 
@@ -175,6 +202,16 @@ export function TimeRequestsPanel({
                   </Button>
                 </div>
               </div>
+            )}
+            {role === "student" && row.payment?.state === "due" && (
+              <Button
+                size="sm"
+                className="mt-2 h-8 rounded-full"
+                disabled={busyId === row.id}
+                onClick={() => void pay(row.id)}
+              >
+                {busyId === row.id ? "Opening Paystack…" : `Pay ${cedis(row.payment.total)} to book`}
+              </Button>
             )}
             {row.status === "PENDING" && role === "student" && (
               <Button

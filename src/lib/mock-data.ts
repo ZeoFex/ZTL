@@ -3,7 +3,6 @@ import type {
   Conversation,
   FAQ,
   Message,
-  Payment,
   PricingPlan,
   Session,
   Testimonial,
@@ -346,37 +345,6 @@ export const chatMessages: Message[] = [
     senderName: "Dr. Sarah Chen",
     content: "Perfect! See you in tomorrow's session!",
     timestamp: "10:35 AM",
-  },
-];
-
-export const payments: Payment[] = [
-  {
-    id: "p1",
-    date: "2026-05-20",
-    amount: 45,
-    status: "completed",
-    description: "Calculus II with Dr. Sarah Chen",
-  },
-  {
-    id: "p2",
-    date: "2026-05-15",
-    amount: 19,
-    status: "completed",
-    description: "Student Plus subscription",
-  },
-  {
-    id: "p3",
-    date: "2026-05-10",
-    amount: 40,
-    status: "completed",
-    description: "Physics with James Wilson",
-  },
-  {
-    id: "p4",
-    date: "2026-05-05",
-    amount: 82.5,
-    status: "pending",
-    description: "Python Basics with Michael Park",
   },
 ];
 

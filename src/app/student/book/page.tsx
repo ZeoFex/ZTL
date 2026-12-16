@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { browserTimeZone } from "@/lib/availability";
+import { formatPesewas, priceLesson } from "@/lib/payments/fees";
 import { useBookingStore } from "@/store/booking-store";
 import type { Tutor } from "@/types";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,6 +45,8 @@ function BookSessionContent() {
   const [startNowOpen, setStartNowOpen] = useState(false);
   const [chosenSlot, setChosenSlot] = useState("");
   const [requestOpen, setRequestOpen] = useState(false);
+  const [paymentsOn, setPaymentsOn] = useState(false);
+  const [booking, setBooking] = useState(false);
   const timeZone = browserTimeZone();
   const { selectedTutorId, selectedDate, setTutor, setDate, setTime, reset } = useBookingStore();
 
@@ -51,7 +54,10 @@ function BookSessionContent() {
     const tutorsQuery = new URLSearchParams({ timeZone: browserTimeZone() });
     fetch(`/api/tutors?${tutorsQuery}`, { credentials: "same-origin" })
       .then((r) => r.json())
-      .then((data) => setTutors(data.tutors ?? []))
+      .then((data) => {
+        setTutors(data.tutors ?? []);
+        setPaymentsOn(Boolean(data.paymentsEnabled));
+      })
       .catch(() => setTutors([]))
       .finally(() => setLoadingTutors(false));
   }, []);
@@ -105,12 +111,16 @@ function BookSessionContent() {
       .finally(() => setSlotsLoading(false));
   }, [modalOpen, selectedTutorId, selectedDate, timeZone]);
 
+  const lessonPrice =
+    paymentsOn && selectedTutor && selectedTutor.hourlyRate > 0 ? priceLesson(selectedTutor.hourlyRate, 60) : null;
+
   const handleBook = async () => {
     const slot = openSlots.find((item) => item.scheduledAt === chosenSlot);
     if (!selectedTutorId || !bookingSubject || (!startNow && !slot)) return;
 
     const scheduledAt = startNow ? new Date() : new Date(slot!.scheduledAt);
 
+    setBooking(true);
     try {
       const res = await fetch("/api/tutoring-sessions", {
         method: "POST",
@@ -128,6 +138,11 @@ function BookSessionContent() {
       if (!res.ok) {
         throw new Error(json.error ?? "Could not book session");
       }
+      if (json.paymentRequired && json.checkoutUrl) {
+        toast.message("Taking you to Paystack to pay…");
+        window.location.href = json.checkoutUrl;
+        return;
+      }
       toast.success(
         json.alreadyBooked
           ? "You are already booked for this time."
@@ -143,6 +158,7 @@ function BookSessionContent() {
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not book session");
     }
+    setBooking(false);
   };
 
   return (
@@ -291,12 +307,31 @@ function BookSessionContent() {
                 </div>
               )}
             </div>
+            {lessonPrice && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">1-hour lesson</span>
+                  <span className="tabular-nums">{formatPesewas(lessonPrice.lessonAmount)}</span>
+                </div>
+                <div className="mt-1 flex justify-between">
+                  <span className="text-slate-600">Service fee</span>
+                  <span className="tabular-nums">{formatPesewas(lessonPrice.serviceFee)}</span>
+                </div>
+                <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 font-semibold text-slate-900">
+                  <span>You pay</span>
+                  <span className="tabular-nums">{formatPesewas(lessonPrice.totalAmount)}</span>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  Pay by mobile money or card on Paystack. Cancel 12+ hours before for a full refund.
+                </p>
+              </div>
+            )}
             <Button
               className="student-gradient-btn w-full rounded-xl"
-              disabled={!bookingSubject || (startNow ? !startNowOpen : !chosenSlot)}
+              disabled={booking || !bookingSubject || (startNow ? !startNowOpen : !chosenSlot)}
               onClick={handleBook}
             >
-              Confirm booking
+              {lessonPrice ? `Pay ${formatPesewas(lessonPrice.totalAmount)} and book` : "Confirm booking"}
             </Button>
             <div className="rounded-xl border border-dashed border-slate-300 p-3 text-center">
               <p className="text-xs text-slate-500">None of these times work for you?</p>

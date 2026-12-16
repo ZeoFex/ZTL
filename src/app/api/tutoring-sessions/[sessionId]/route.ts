@@ -6,6 +6,8 @@ import { assertHourIsOpen } from "@/lib/booking-hours";
 import { buildSessionIcs } from "@/lib/calendar-ics";
 import { buildBookingChangedEmail } from "@/lib/email/booking";
 import { sendEmail } from "@/lib/email/transport";
+import { payoutReleaseAt } from "@/lib/payments/fees";
+import { refundCancelledClass } from "@/lib/payments/service";
 import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/report-error";
 import { canLeaveReview } from "@/lib/session-trust";
@@ -264,6 +266,16 @@ export async function PATCH(
         where: { id: session.id },
         data: { scheduledAt, reminderSentAt: null },
       });
+      const held = await prisma.payment.findMany({
+        where: { sessionId: session.id, payoutStatus: "HELD" },
+        select: { id: true, durationMinutes: true },
+      });
+      for (const row of held) {
+        await prisma.payment.update({
+          where: { id: row.id },
+          data: { scheduledAt, payoutReleaseAt: payoutReleaseAt(scheduledAt, row.durationMinutes) },
+        });
+      }
       try {
         await notifyChange({ ...session, scheduledAt: updated.scheduledAt }, "rescheduled");
       } catch (error) {
@@ -277,6 +289,9 @@ export async function PATCH(
         where: { id: session.id },
         data: { status: "CANCELLED" },
       });
+      await refundCancelledClass({ sessionId: session.id, cancelledBy: "tutor" }).catch((error) =>
+        reportError("cancel-refund", error)
+      );
       try {
         await notifyChange(session, "cancelled");
       } catch (error) {
@@ -303,6 +318,10 @@ export async function PATCH(
         data: { status: "CANCELLED" },
       });
     }
+
+    await refundCancelledClass({ sessionId: session.id, cancelledBy: "student", studentId: userId }).catch(
+      (error) => reportError("cancel-refund", error)
+    );
 
     try {
       if (wholeSession) {

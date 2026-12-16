@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cancellationRefund, hourlyRateError, priceLesson, payoutReleaseAt } from "./fees";
+
+test("prices a one hour lesson with fee and commission", () => {
+  const price = priceLesson(100, 60);
+  assert.deepEqual(price, {
+    lessonAmount: 10000,
+    serviceFee: 300,
+    totalAmount: 10300,
+    commission: 1500,
+    tutorAmount: 8500,
+  });
+});
+
+test("service fee never drops below GH₵2 and durations scale", () => {
+  const price = priceLesson(20, 30);
+  assert.equal(price.lessonAmount, 1000);
+  assert.equal(price.serviceFee, 200);
+  assert.equal(price.totalAmount, 1200);
+  assert.equal(price.commission + price.tutorAmount, price.lessonAmount);
+});
+
+test("odd rates stay in whole pesewas", () => {
+  const price = priceLesson(33.33, 45);
+  for (const value of Object.values(price)) assert.ok(Number.isInteger(value));
+  assert.equal(price.commission + price.tutorAmount, price.lessonAmount);
+});
+
+test("hourly rate limits", () => {
+  assert.equal(hourlyRateError(0), null);
+  assert.equal(hourlyRateError(50), null);
+  assert.ok(hourlyRateError(5));
+  assert.ok(hourlyRateError(5000));
+  assert.ok(hourlyRateError(10.555));
+});
+
+const now = new Date("2026-12-20T10:00:00Z");
+const payment = { lessonAmount: 10000, totalAmount: 10300, tutorAmount: 8500 };
+
+test("tutor cancel refunds everything", () => {
+  const r = cancellationRefund({ payment: { ...payment, scheduledAt: new Date("2026-12-20T11:00:00Z") }, cancelledBy: "tutor", now });
+  assert.equal(r.refundAmount, 10300);
+  assert.equal(r.tutorAmount, 0);
+});
+
+test("student cancel 12h+ ahead refunds everything", () => {
+  const r = cancellationRefund({ payment: { ...payment, scheduledAt: new Date("2026-12-20T22:00:00Z") }, cancelledBy: "student", now });
+  assert.equal(r.refundAmount, 10300);
+});
+
+test("late student cancel refunds half the lesson", () => {
+  const r = cancellationRefund({ payment: { ...payment, scheduledAt: new Date("2026-12-20T15:00:00Z") }, cancelledBy: "student", now });
+  assert.equal(r.refundAmount, 5000);
+  assert.equal(r.tutorAmount, 4250);
+});
+
+test("no refund after the class started, and never more than what is left", () => {
+  const r = cancellationRefund({ payment: { ...payment, scheduledAt: new Date("2026-12-20T09:30:00Z") }, cancelledBy: "student", now });
+  assert.equal(r.refundAmount, 0);
+  const t = cancellationRefund({ payment: { ...payment, refundAmount: 10000, scheduledAt: new Date("2026-12-21T09:30:00Z") }, cancelledBy: "tutor", now });
+  assert.equal(t.refundAmount, 300);
+});
+
+test("payout is released a day after the class ends", () => {
+  const at = payoutReleaseAt(new Date("2026-12-20T10:00:00Z"), 60);
+  assert.equal(at.toISOString(), "2026-12-21T11:00:00.000Z");
+});

@@ -63,8 +63,14 @@ export function TutorCard({
           <p className="mt-2 text-sm text-muted-foreground">{ratingLabel(tutor)}</p>
           <div className="mt-4 flex items-center justify-between text-sm">
             <span className="font-medium tabular-nums">
-              {formatCurrency(tutor.hourlyRate)}
-              <span className="font-normal text-muted-foreground"> / hr</span>
+              {tutor.hourlyRate > 0 ? (
+                <>
+                  {formatCurrency(tutor.hourlyRate)}
+                  <span className="font-normal text-muted-foreground"> / hr</span>
+                </>
+              ) : (
+                <span className="font-normal text-muted-foreground">Price not set</span>
+              )}
             </span>
             <span className="text-right text-muted-foreground">
               {tutor.nextOpenHour ?? (tutor.available ? "Open slots" : "No open hours")}
@@ -109,8 +115,14 @@ export function TutorCard({
         </div>
         <div className="mt-4 flex items-center justify-between text-sm">
           <span className="font-medium tabular-nums">
-            {formatCurrency(tutor.hourlyRate)}
-            <span className="font-normal text-muted-foreground"> / hr</span>
+            {tutor.hourlyRate > 0 ? (
+              <>
+                {formatCurrency(tutor.hourlyRate)}
+                <span className="font-normal text-muted-foreground"> / hr</span>
+              </>
+            ) : (
+              <span className="font-normal text-muted-foreground">Price not set</span>
+            )}
           </span>
           <span className="text-right text-muted-foreground">
             {tutor.nextOpenHour ?? (tutor.available ? "Open slots" : "No open hours")}
