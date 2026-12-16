@@ -48,7 +48,11 @@ export type BoardOp =
   | { type: "stroke"; page: number; stroke: WhiteboardStroke }
   | { type: "undo"; page: number; id: string }
   | { type: "clear"; page: number }
-  | { type: "add-page" };
+  | { type: "add-page" }
+  /** Remove some strokes and add others in one step: move, paste, cut and delete. */
+  | { type: "batch"; page: number; remove: string[]; add: WhiteboardStroke[] };
+
+export const MAX_BATCH = 120;
 
 const MAX_POINTS = 280;
 const MAX_STROKES = 240;
@@ -83,6 +87,19 @@ export function applyBoardOp(doc: BoardDocument, op: BoardOp): BoardDocument {
 
   if (op.type === "undo") {
     pages[op.page] = pages[op.page].filter((stroke) => stroke.id !== op.id);
+    return { pages, activePage: doc.activePage };
+  }
+
+  if (op.type === "batch") {
+    const removed = new Set(op.remove);
+    const kept = pages[op.page].filter((stroke) => !removed.has(stroke.id));
+    const ids = new Set(kept.map((stroke) => stroke.id));
+    for (const stroke of op.add) {
+      if (ids.has(stroke.id)) continue;
+      ids.add(stroke.id);
+      kept.push(stroke);
+    }
+    pages[op.page] = kept.length > MAX_STROKES ? kept.slice(kept.length - MAX_STROKES) : kept;
     return { pages, activePage: doc.activePage };
   }
 
@@ -146,7 +163,14 @@ function readPage(value: unknown): number {
 
 export function parseBoardOp(value: unknown): BoardOp | null {
   if (!value || typeof value !== "object") return null;
-  const record = value as { type?: string; page?: unknown; id?: unknown; stroke?: unknown };
+  const record = value as {
+    type?: string;
+    page?: unknown;
+    id?: unknown;
+    stroke?: unknown;
+    remove?: unknown;
+    add?: unknown;
+  };
   if (record.type === "add-page") return { type: "add-page" };
   if (record.type === "clear") {
     const page = readPage(record.page);
@@ -158,6 +182,22 @@ export function parseBoardOp(value: unknown): BoardOp | null {
     if (page < 0) return null;
     if (typeof record.id !== "string" || record.id.length < 1 || record.id.length > 80) return null;
     return { type: "undo", page, id: record.id };
+  }
+  if (record.type === "batch") {
+    const page = readPage(record.page);
+    if (page < 0 || !Array.isArray(record.remove) || !Array.isArray(record.add)) return null;
+    if (record.remove.length > MAX_BATCH || record.add.length > MAX_BATCH) return null;
+    if (record.remove.length === 0 && record.add.length === 0) return null;
+    const remove = record.remove;
+    if (!remove.every((id) => typeof id === "string" && id.length > 0 && id.length <= 80)) return null;
+    const add: WhiteboardStroke[] = [];
+    for (const raw of record.add as WhiteboardStroke[]) {
+      if (!raw || typeof raw !== "object" || !Array.isArray(raw.points)) return null;
+      const stroke = { ...raw, points: limitPoints(raw.points) };
+      if (!isStroke(stroke)) return null;
+      add.push(stroke);
+    }
+    return { type: "batch", page, remove: remove as string[], add };
   }
   if (record.type === "stroke" && record.stroke && typeof record.stroke === "object") {
     const page = readPage(record.page);
@@ -194,4 +234,70 @@ export function pagesFromSnapshot(value: {
     return [value.strokes as WhiteboardStroke[]];
   }
   return null;
+}
+
+export type BoardBox = { x0: number; y0: number; x1: number; y1: number };
+
+/** Normalise a box drawn in any direction. */
+export function normalizeBox(a: WhiteboardPoint, b: WhiteboardPoint): BoardBox {
+  return {
+    x0: Math.min(a.x, b.x),
+    y0: Math.min(a.y, b.y),
+    x1: Math.max(a.x, b.x),
+    y1: Math.max(a.y, b.y),
+  };
+}
+
+/** Strokes that the select box touches. Eraser marks are never picked up. */
+export function strokesInBox(strokes: WhiteboardStroke[], box: BoardBox): WhiteboardStroke[] {
+  return strokes.filter(
+    (stroke) =>
+      stroke.tool !== "eraser" &&
+      stroke.points.some(
+        (point) => point.x >= box.x0 && point.x <= box.x1 && point.y >= box.y0 && point.y <= box.y1
+      )
+  );
+}
+
+export function boundsOf(strokes: WhiteboardStroke[]): BoardBox | null {
+  let box: BoardBox | null = null;
+  for (const stroke of strokes) {
+    for (const point of stroke.points) {
+      if (!box) box = { x0: point.x, y0: point.y, x1: point.x, y1: point.y };
+      else {
+        box.x0 = Math.min(box.x0, point.x);
+        box.y0 = Math.min(box.y0, point.y);
+        box.x1 = Math.max(box.x1, point.x);
+        box.y1 = Math.max(box.y1, point.y);
+      }
+    }
+  }
+  return box;
+}
+
+/** Limit a move so the strokes stay on the page. */
+export function clampShift(box: BoardBox, dx: number, dy: number) {
+  return {
+    dx: Math.min(Math.max(dx, -box.x0), 1 - box.x1),
+    dy: Math.min(Math.max(dy, -box.y0), 1 - box.y1),
+  };
+}
+
+/** Copies of the strokes, shifted, with fresh ids and a new author. */
+export function shiftedCopies(
+  strokes: WhiteboardStroke[],
+  dx: number,
+  dy: number,
+  authorId: string,
+  newId: () => string
+): WhiteboardStroke[] {
+  const box = boundsOf(strokes);
+  const shift = box ? clampShift(box, dx, dy) : { dx: 0, dy: 0 };
+  const round = (value: number) => Math.round(value * 100000) / 100000;
+  return strokes.map((stroke) => ({
+    ...stroke,
+    id: newId(),
+    authorId,
+    points: stroke.points.map((point) => ({ x: round(point.x + shift.dx), y: round(point.y + shift.dy) })),
+  }));
 }

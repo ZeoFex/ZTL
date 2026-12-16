@@ -47,6 +47,15 @@ async function studentBoardOp(
     return { ...op, stroke: { ...op.stroke, authorId: identity } };
   }
   const board = await readBoard(roomId);
+  if (op.type === "batch") {
+    const page = board.pages[op.page] ?? [];
+    const mine = new Set(page.filter((item) => item.authorId === identity).map((item) => item.id));
+    const onPage = new Set(page.map((item) => item.id));
+    if (op.remove.some((id) => onPage.has(id) && !mine.has(id))) {
+      return NextResponse.json({ error: "You can move or delete only your own drawing" }, { status: 403 });
+    }
+    return { ...op, add: op.add.map((stroke) => ({ ...stroke, authorId: identity })) };
+  }
   const stroke = board.pages[op.page]?.find((item) => item.id === op.id);
   if (!stroke || stroke.authorId !== identity) {
     return NextResponse.json({ error: "You can undo only your own drawing" }, { status: 403 });

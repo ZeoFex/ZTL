@@ -4,6 +4,8 @@ import { useParticipants } from "@livekit/components-react";
 import {
   ArrowUpRight,
   Circle,
+  ClipboardPaste,
+  Copy,
   Download,
   Eraser,
   Grid3x3,
@@ -11,8 +13,10 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  MousePointer2,
   PenLine,
   Plus,
+  Scissors,
   Square,
   Trash2,
   Undo2,
@@ -33,8 +37,15 @@ import { useFloor } from "@/components/livekit/floor-control";
 import { parseParticipantRole } from "@/lib/classroom-participant";
 import type { ClassroomRole } from "@/lib/livekit";
 import {
+  boundsOf,
+  clampShift,
   isShapeTool,
   limitPoints,
+  MAX_BATCH,
+  normalizeBox,
+  shiftedCopies,
+  strokesInBox,
+  type BoardBox,
   MAX_WHITEBOARD_PAGES,
   WHITEBOARD_COLORS,
   type BoardBackground,
@@ -51,7 +62,21 @@ const WIDTHS = [
   { id: "thick", value: 0.012, label: "Thick" },
 ] as const;
 
-const TOOLS: { id: WhiteboardTool; label: string; key: string; icon: LucideIcon }[] = [
+type ToolChoice = WhiteboardTool | "select";
+
+/** Something the local user did that Undo can take back. */
+type UndoStep =
+  | { kind: "stroke"; page: number; id: string }
+  | { kind: "batch"; page: number; removed: WhiteboardStroke[]; addedIds: string[] };
+
+type SelectDrag =
+  | { kind: "box"; start: WhiteboardPoint; end: WhiteboardPoint }
+  | { kind: "move"; start: WhiteboardPoint; dx: number; dy: number };
+
+const PASTE_OFFSET = 0.03;
+
+const TOOLS: { id: ToolChoice; label: string; key: string; icon: LucideIcon }[] = [
+  { id: "select", label: "Select, move, copy and paste", key: "v", icon: MousePointer2 },
   { id: "pen", label: "Pen", key: "p", icon: PenLine },
   { id: "highlighter", label: "Highlighter", key: "h", icon: Highlighter },
   { id: "eraser", label: "Eraser", key: "e", icon: Eraser },
@@ -99,7 +124,14 @@ export function Whiteboard({
     drawIdentity: floor.board?.identity ?? null,
   });
   const participants = useParticipants();
-  const [tool, setTool] = useState<WhiteboardTool>("pen");
+  const [tool, setTool] = useState<ToolChoice>("pen");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectDrag, setSelectDrag] = useState<SelectDrag | null>(null);
+  const [hasClipboard, setHasClipboard] = useState(false);
+  const clipboardRef = useRef<WhiteboardStroke[]>([]);
+  const pasteCountRef = useRef(0);
+  const historyRef = useRef<UndoStep[]>([]);
+  const selectDragRef = useRef<SelectDrag | null>(null);
   const [background, setBackground] = useState<BoardBackground>(readSavedBackground);
   const [color, setColor] = useState<string>(WHITEBOARD_COLORS[0]);
   const [width, setWidth] = useState<number>(WIDTHS[1].value);
@@ -112,7 +144,11 @@ export function Whiteboard({
   const pagesRef = useRef(pages);
   const savingRef = useRef(false);
   const undoRef = useRef<() => void>(() => undefined);
+  const keyActionRef = useRef<(key: string) => boolean>(() => false);
   const strokes = pages[activePage] ?? [];
+  const selectedSet = new Set(selectedIds);
+  const selected = strokes.filter((stroke) => selectedSet.has(stroke.id));
+  const selectionBox = boundsOf(selected);
 
   useEffect(() => {
     canDrawRef.current = canDraw;
@@ -128,12 +164,68 @@ export function Whiteboard({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const render = () => paintBoard(canvas, pages[activePage] ?? [], drawingRef.current, background);
+    const pageStrokes = pages[activePage] ?? [];
+    const chosen = new Set(selectedIds);
+    const moving = selectDrag?.kind === "move" ? selectDrag : null;
+    const shown = moving
+      ? pageStrokes.map((stroke) =>
+          chosen.has(stroke.id)
+            ? {
+                ...stroke,
+                points: stroke.points.map((point) => ({ x: point.x + moving.dx, y: point.y + moving.dy })),
+              }
+            : stroke
+        )
+      : pageStrokes;
+    const render = () => {
+      paintBoard(canvas, shown, drawingRef.current, background);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const rect = canvas.getBoundingClientRect();
+      const outline = (box: BoardBox, fill: boolean) => {
+        const pad = 6;
+        const x = box.x0 * rect.width - pad;
+        const y = box.y0 * rect.height - pad;
+        const w = (box.x1 - box.x0) * rect.width + pad * 2;
+        const h = (box.y1 - box.y0) * rect.height + pad * 2;
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#0071E3";
+        if (fill) {
+          ctx.fillStyle = "rgba(0, 113, 227, 0.06)";
+          ctx.fillRect(x, y, w, h);
+        }
+        ctx.strokeRect(x, y, w, h);
+        ctx.restore();
+      };
+      if (selectDrag?.kind === "box") outline(normalizeBox(selectDrag.start, selectDrag.end), true);
+      const picked = pageStrokes.filter((stroke) => chosen.has(stroke.id));
+      const box = boundsOf(picked);
+      if (box) {
+        outline(moving ? { x0: box.x0 + moving.dx, y0: box.y0 + moving.dy, x1: box.x1 + moving.dx, y1: box.y1 + moving.dy } : box, false);
+      }
+    };
     render();
     const observer = new ResizeObserver(render);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [activePage, background, live, pages]);
+  }, [activePage, background, live, pages, selectDrag, selectedIds]);
+
+  // A selection belongs to one page and to the select tool.
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [activePage]);
+  useEffect(() => {
+    if (tool !== "select") setSelectedIds([]);
+  }, [tool]);
+  useEffect(() => {
+    if (!canDraw) {
+      setSelectedIds([]);
+      setSelectDrag(null);
+      selectDragRef.current = null;
+    }
+  }, [canDraw]);
 
   const chooseBackground = (next: BoardBackground) => {
     setBackground(next);
@@ -225,6 +317,11 @@ export function Whiteboard({
         undoRef.current();
         return;
       }
+      const combo = `${event.ctrlKey || event.metaKey ? "mod+" : ""}${event.key.toLowerCase()}`;
+      if (keyActionRef.current(combo)) {
+        event.preventDefault();
+        return;
+      }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const match = TOOLS.find((option) => option.key === event.key.toLowerCase());
       if (match) setTool(match.id);
@@ -243,10 +340,138 @@ export function Whiteboard({
     };
   };
 
+  /** Strokes the local user may pick up: tutors any, students only their own. */
+  const selectable = (list: WhiteboardStroke[]) =>
+    role === "tutor" ? list : list.filter((stroke) => stroke.authorId === authorId);
+
+  const commitBatch = (remove: WhiteboardStroke[], add: WhiteboardStroke[]) => {
+    if (remove.length === 0 && add.length === 0) return;
+    historyRef.current.push({ kind: "batch", page: activePage, removed: remove, addedIds: add.map((stroke) => stroke.id) });
+    if (historyRef.current.length > 50) historyRef.current.shift();
+    void commit({ type: "batch", page: activePage, remove: remove.map((stroke) => stroke.id), add });
+  };
+
+  const copySelection = () => {
+    if (selected.length === 0) return false;
+    clipboardRef.current = selected.map((stroke) => ({ ...stroke, points: stroke.points.map((point) => ({ ...point })) }));
+    pasteCountRef.current = 0;
+    setHasClipboard(true);
+    toast.success(`Copied ${selected.length} ${selected.length === 1 ? "mark" : "marks"}. Paste with Ctrl+V, on any page.`);
+    return true;
+  };
+
+  const deleteSelection = () => {
+    if (selected.length === 0) return false;
+    commitBatch(selected, []);
+    setSelectedIds([]);
+    return true;
+  };
+
+  const pasteClipboard = () => {
+    const source = clipboardRef.current;
+    if (source.length === 0) return false;
+    pasteCountRef.current += 1;
+    const shift = PASTE_OFFSET * pasteCountRef.current;
+    const copies = shiftedCopies(source.slice(0, MAX_BATCH), shift, shift, authorId, () => crypto.randomUUID());
+    commitBatch([], copies);
+    setTool("select");
+    setSelectedIds(copies.map((stroke) => stroke.id));
+    return true;
+  };
+
+  const duplicateSelection = () => {
+    if (selected.length === 0) return false;
+    const copies = shiftedCopies(selected, PASTE_OFFSET, PASTE_OFFSET, authorId, () => crypto.randomUUID());
+    commitBatch([], copies);
+    setSelectedIds(copies.map((stroke) => stroke.id));
+    return true;
+  };
+
+  useEffect(() => {
+    keyActionRef.current = (combo: string) => {
+      if (combo === "mod+v") return pasteClipboard();
+      if (tool !== "select") return false;
+      if (combo === "mod+c") return copySelection();
+      if (combo === "mod+x") return copySelection() && deleteSelection();
+      if (combo === "mod+d") return duplicateSelection();
+      if (combo === "mod+a") {
+        setSelectedIds(selectable(strokes).filter((stroke) => stroke.tool !== "eraser").map((stroke) => stroke.id));
+        return true;
+      }
+      if (combo === "delete" || combo === "backspace") return deleteSelection();
+      if (combo === "escape") {
+        setSelectedIds([]);
+        return true;
+      }
+      return false;
+    };
+  });
+
+  const onSelectDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const point = pointFromEvent(event);
+    const pad = 0.01;
+    const inside =
+      selectionBox &&
+      point.x >= selectionBox.x0 - pad &&
+      point.x <= selectionBox.x1 + pad &&
+      point.y >= selectionBox.y0 - pad &&
+      point.y <= selectionBox.y1 + pad;
+    const next: SelectDrag = inside ? { kind: "move", start: point, dx: 0, dy: 0 } : { kind: "box", start: point, end: point };
+    if (!inside) setSelectedIds([]);
+    selectDragRef.current = next;
+    setSelectDrag(next);
+  };
+
+  const onSelectMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const current = selectDragRef.current;
+    if (!current) return;
+    const point = pointFromEvent(event);
+    const next: SelectDrag =
+      current.kind === "box"
+        ? { ...current, end: point }
+        : (() => {
+            const shift = selectionBox
+              ? clampShift(selectionBox, point.x - current.start.x, point.y - current.start.y)
+              : { dx: 0, dy: 0 };
+            return { ...current, ...shift };
+          })();
+    selectDragRef.current = next;
+    setSelectDrag(next);
+  };
+
+  const onSelectUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const current = selectDragRef.current;
+    if (!current) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    selectDragRef.current = null;
+    setSelectDrag(null);
+    if (!canDrawRef.current) return;
+    if (current.kind === "box") {
+      const box = normalizeBox(current.start, current.end);
+      const picked = selectable(strokesInBox(strokes, box)).slice(-MAX_BATCH);
+      setSelectedIds(picked.map((stroke) => stroke.id));
+      return;
+    }
+    if (Math.abs(current.dx) < 0.001 && Math.abs(current.dy) < 0.001) return;
+    // A move keeps each stroke's author, so a student can still undo their own writing.
+    const moved = shiftedCopies(selected, current.dx, current.dy, authorId, () => crypto.randomUUID()).map(
+      (stroke, index) => ({ ...stroke, authorId: selected[index].authorId })
+    );
+    commitBatch(selected, moved);
+    setSelectedIds(moved.map((stroke) => stroke.id));
+  };
+
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!canDraw || event.button !== 0) return;
     if (!large && role === "tutor") {
       setLarge(true);
+      return;
+    }
+    if (tool === "select") {
+      onSelectDown(event);
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -263,6 +488,10 @@ export function Whiteboard({
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (selectDragRef.current) {
+      onSelectMove(event);
+      return;
+    }
     const current = drawingRef.current;
     if (!current) return;
     const point = pointFromEvent(event);
@@ -280,6 +509,10 @@ export function Whiteboard({
   };
 
   const finishStroke = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (selectDragRef.current) {
+      onSelectUp(event);
+      return;
+    }
     const current = drawingRef.current;
     if (!current) return;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -290,10 +523,33 @@ export function Whiteboard({
     if (!canDrawRef.current) return;
     if (isShapeTool(current.tool) && current.points.length < 2) return;
     const stroke = { ...current, points: limitPoints(current.points) };
+    historyRef.current.push({ kind: "stroke", page: activePage, id: stroke.id });
+    if (historyRef.current.length > 50) historyRef.current.shift();
     void commit({ type: "stroke", page: activePage, stroke });
   };
 
   const undo = () => {
+    // Take back this user's latest step on this page: a stroke, or a move, paste or delete.
+    const history = historyRef.current;
+    for (let i = history.length - 1; i >= 0; i -= 1) {
+      const step = history[i];
+      if (step.page !== activePage) continue;
+      const current = pages[activePage] ?? [];
+      if (step.kind === "stroke") {
+        history.splice(i, 1);
+        if (!current.some((stroke) => stroke.id === step.id)) continue;
+        void commit({ type: "undo", page: activePage, id: step.id });
+        return;
+      }
+      history.splice(i, 1);
+      const present = new Set(current.map((stroke) => stroke.id));
+      const remove = step.addedIds.filter((id) => present.has(id));
+      const add = step.removed.filter((stroke) => !present.has(stroke.id));
+      if (remove.length === 0 && add.length === 0) continue;
+      setSelectedIds([]);
+      void commit({ type: "batch", page: activePage, remove, add });
+      return;
+    }
     const page = pages[activePage] ?? [];
     for (let i = page.length - 1; i >= 0; i -= 1) {
       if (page[i].authorId === authorId) {
@@ -367,7 +623,38 @@ export function Whiteboard({
               })}
             </div>
 
-            {tool !== "eraser" && (
+            {tool === "select" && (
+              <div className="flex items-center gap-0.5 rounded-full border border-stone-200 bg-white p-0.5 shadow-sm">
+                {[
+                  { combo: "mod+c", label: "Copy (Ctrl+C)", icon: Copy, enabled: selected.length > 0 },
+                  { combo: "mod+x", label: "Cut (Ctrl+X)", icon: Scissors, enabled: selected.length > 0 },
+                  { combo: "mod+v", label: "Paste (Ctrl+V)", icon: ClipboardPaste, enabled: hasClipboard },
+                  { combo: "delete", label: "Delete selection (Del)", icon: Trash2, enabled: selected.length > 0 },
+                ].map((action) => {
+                  const Icon = action.icon;
+                  return (
+                    <button
+                      key={action.label}
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-stone-600 hover:bg-stone-100 disabled:opacity-35 disabled:hover:bg-transparent"
+                      disabled={!action.enabled}
+                      onClick={() => keyActionRef.current(action.combo)}
+                      aria-label={action.label}
+                      title={action.label}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </button>
+                  );
+                })}
+                <span className="px-2 text-xs text-stone-500">
+                  {selected.length > 0
+                    ? `${selected.length} selected · drag to move`
+                    : "Drag a box around writing"}
+                </span>
+              </div>
+            )}
+
+            {tool !== "eraser" && tool !== "select" && (
               <div className="flex items-center gap-1 rounded-full border border-stone-200 bg-white px-1.5 py-1 shadow-sm">
                 {WHITEBOARD_COLORS.map((swatch) => (
                   <button
@@ -386,7 +673,7 @@ export function Whiteboard({
               </div>
             )}
 
-            {tool !== "eraser" && (
+            {tool !== "eraser" && tool !== "select" && (
               <div className="flex items-center gap-0.5 rounded-full border border-stone-200 bg-white p-0.5 shadow-sm">
                 {WIDTHS.map((option) => (
                   <button
@@ -549,7 +836,9 @@ export function Whiteboard({
             "block w-full bg-white",
             canDraw && "touch-none",
             canDraw && role === "tutor" && !large && "cursor-zoom-in",
-            canDraw && (role !== "tutor" || large) && (tool === "eraser" ? "cursor-cell" : "cursor-crosshair"),
+            canDraw &&
+              (role !== "tutor" || large) &&
+              (tool === "eraser" ? "cursor-cell" : tool === "select" ? (selectDrag?.kind === "move" ? "cursor-grabbing" : "cursor-default") : "cursor-crosshair"),
             !canDraw && "cursor-default"
           )}
           onPointerDown={onPointerDown}

@@ -58,6 +58,24 @@ export function useWhiteboard(
     activeRef.current = activePage;
   }, [activePage]);
 
+  /** Remember a batch so stale copies don't bring removed strokes back. */
+  const trackBatch = useCallback(
+    (page: number, remove: string[], add: WhiteboardStroke[], remote = true) => {
+      for (const id of remove) tombstonesRef.current.add(id);
+      for (const stroke of add) tombstonesRef.current.delete(stroke.id);
+      const removed = new Set(remove);
+      extrasRef.current = extrasRef.current.filter((extra) => !removed.has(extra.stroke.id));
+      if (!remote) return;
+      const now = Date.now();
+      for (const stroke of add) {
+        if (!extrasRef.current.some((extra) => extra.stroke.id === stroke.id)) {
+          extrasRef.current.push({ page, stroke, at: now });
+        }
+      }
+    },
+    []
+  );
+
   const documentFrom = useCallback(
     (nextPages: WhiteboardStroke[][], page = activeRef.current): BoardDocument => ({
       pages: nextPages.length > 0 ? nextPages : [[]],
@@ -197,6 +215,12 @@ export function useWhiteboard(
       if (!tutorSent && !grantedStudent) return;
       if (!tutorSent && (parsed.type === "clear" || parsed.type === "add-page")) return;
       if (!tutorSent && parsed.type === "stroke" && parsed.stroke.authorId !== senderId) return;
+      if (!tutorSent && parsed.type === "batch") {
+        const page = pagesRef.current[parsed.page] ?? [];
+        const others = new Set(page.filter((item) => item.authorId !== senderId).map((item) => item.id));
+        if (parsed.remove.some((id) => others.has(id))) return;
+        if (parsed.add.some((stroke) => stroke.authorId !== senderId)) return;
+      }
       if (!tutorSent && parsed.type === "undo") {
         const stroke = pagesRef.current[parsed.page]?.find((item) => item.id === parsed.id);
         if (!stroke || stroke.authorId !== senderId) return;
@@ -210,6 +234,8 @@ export function useWhiteboard(
       } else if (parsed.type === "undo") {
         tombstonesRef.current.add(parsed.id);
         extrasRef.current = extrasRef.current.filter((extra) => extra.stroke.id !== parsed.id);
+      } else if (parsed.type === "batch") {
+        trackBatch(parsed.page, parsed.remove, parsed.add);
       } else if (parsed.type === "clear") {
         for (const stroke of pagesRef.current[parsed.page] ?? []) {
           tombstonesRef.current.add(stroke.id);
@@ -236,12 +262,13 @@ export function useWhiteboard(
       room.off(RoomEvent.ParticipantConnected, sendBoard);
       room.off(RoomEvent.Connected, requestSync);
     };
-  }, [documentFrom, room]);
+  }, [documentFrom, room, trackBatch]);
 
   const commit = useCallback(
     async (op: BoardOp) => {
       if (!writable) return;
       if (op.type === "undo") tombstonesRef.current.add(op.id);
+      if (op.type === "batch") trackBatch(op.page, op.remove, op.add, false);
       if (op.type === "clear") {
         for (const stroke of pagesRef.current[op.page] ?? []) tombstonesRef.current.add(stroke.id);
       }
@@ -289,7 +316,7 @@ export function useWhiteboard(
         console.warn("Whiteboard sync failed", error);
       }
     },
-    [adoptSnapshot, documentFrom, pull, room, roomId, writable]
+    [adoptSnapshot, documentFrom, pull, room, roomId, trackBatch, writable]
   );
 
   const selectPage = useCallback((page: number) => {
