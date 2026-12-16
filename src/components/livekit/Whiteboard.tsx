@@ -1,7 +1,23 @@
 "use client";
 
 import { useParticipants } from "@livekit/components-react";
-import { Eraser, Maximize2, Minimize2, PenLine, Plus, Trash2, Undo2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  Circle,
+  Download,
+  Eraser,
+  Grid3x3,
+  Highlighter,
+  Maximize2,
+  Minimize2,
+  Minus,
+  PenLine,
+  Plus,
+  Square,
+  Trash2,
+  Undo2,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,8 +32,17 @@ import { useWhiteboard } from "@/hooks/useWhiteboard";
 import { useFloor } from "@/components/livekit/floor-control";
 import { parseParticipantRole } from "@/lib/classroom-participant";
 import type { ClassroomRole } from "@/lib/livekit";
-import { limitPoints, MAX_WHITEBOARD_PAGES, WHITEBOARD_COLORS, type WhiteboardPoint, type WhiteboardStroke } from "@/lib/whiteboard";
-import { paintBoard, renderWhiteboardJpeg } from "@/lib/whiteboard-image";
+import {
+  isShapeTool,
+  limitPoints,
+  MAX_WHITEBOARD_PAGES,
+  WHITEBOARD_COLORS,
+  type BoardBackground,
+  type WhiteboardPoint,
+  type WhiteboardStroke,
+  type WhiteboardTool,
+} from "@/lib/whiteboard";
+import { paintBoard, renderWhiteboardJpeg, renderWhiteboardPagePng } from "@/lib/whiteboard-image";
 import { cn } from "@/lib/utils";
 
 const WIDTHS = [
@@ -25,6 +50,31 @@ const WIDTHS = [
   { id: "medium", value: 0.006, label: "Medium" },
   { id: "thick", value: 0.012, label: "Thick" },
 ] as const;
+
+const TOOLS: { id: WhiteboardTool; label: string; key: string; icon: LucideIcon }[] = [
+  { id: "pen", label: "Pen", key: "p", icon: PenLine },
+  { id: "highlighter", label: "Highlighter", key: "h", icon: Highlighter },
+  { id: "eraser", label: "Eraser", key: "e", icon: Eraser },
+  { id: "line", label: "Line", key: "l", icon: Minus },
+  { id: "arrow", label: "Arrow", key: "a", icon: ArrowUpRight },
+  { id: "rect", label: "Rectangle", key: "r", icon: Square },
+  { id: "ellipse", label: "Circle", key: "o", icon: Circle },
+];
+
+const BACKGROUNDS: { id: BoardBackground; label: string }[] = [
+  { id: "plain", label: "Plain" },
+  { id: "lines", label: "Lined" },
+  { id: "grid", label: "Grid" },
+  { id: "dots", label: "Dots" },
+];
+
+const BACKGROUND_KEY = "ztl-whiteboard-background";
+
+function readSavedBackground(): BoardBackground {
+  if (typeof window === "undefined") return "plain";
+  const saved = window.localStorage.getItem(BACKGROUND_KEY);
+  return BACKGROUNDS.some((option) => option.id === saved) ? (saved as BoardBackground) : "plain";
+}
 
 export function Whiteboard({
   roomId,
@@ -49,7 +99,8 @@ export function Whiteboard({
     drawIdentity: floor.board?.identity ?? null,
   });
   const participants = useParticipants();
-  const [tool, setTool] = useState<"pen" | "eraser">("pen");
+  const [tool, setTool] = useState<WhiteboardTool>("pen");
+  const [background, setBackground] = useState<BoardBackground>(readSavedBackground);
   const [color, setColor] = useState<string>(WHITEBOARD_COLORS[0]);
   const [width, setWidth] = useState<number>(WIDTHS[1].value);
   const [live, setLive] = useState<WhiteboardStroke | null>(null);
@@ -60,6 +111,7 @@ export function Whiteboard({
   const drawingRef = useRef<WhiteboardStroke | null>(null);
   const pagesRef = useRef(pages);
   const savingRef = useRef(false);
+  const undoRef = useRef<() => void>(() => undefined);
   const strokes = pages[activePage] ?? [];
 
   useEffect(() => {
@@ -76,12 +128,32 @@ export function Whiteboard({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const render = () => paintBoard(canvas, pages[activePage] ?? [], drawingRef.current);
+    const render = () => paintBoard(canvas, pages[activePage] ?? [], drawingRef.current, background);
     render();
     const observer = new ResizeObserver(render);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [activePage, live, pages]);
+  }, [activePage, background, live, pages]);
+
+  const chooseBackground = (next: BoardBackground) => {
+    setBackground(next);
+    try {
+      window.localStorage.setItem(BACKGROUND_KEY, next);
+    } catch {
+      /* Private browsing can block storage. The choice still applies now. */
+    }
+  };
+
+  const downloadPage = async () => {
+    const file = await renderWhiteboardPagePng(pages[activePage] ?? [], background, activePage + 1);
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -143,6 +215,24 @@ export function Whiteboard({
     return () => onBindSave?.(null);
   }, [onBindSave, saveNow]);
 
+  useEffect(() => {
+    if (!canDraw) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        undoRef.current();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const match = TOOLS.find((option) => option.key === event.key.toLowerCase());
+      if (match) setTool(match.id);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canDraw]);
+
   const pointFromEvent = (event: React.PointerEvent<HTMLCanvasElement>): WhiteboardPoint => {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = rect.width === 0 ? 0 : (event.clientX - rect.left) / rect.width;
@@ -176,6 +266,11 @@ export function Whiteboard({
     const current = drawingRef.current;
     if (!current) return;
     const point = pointFromEvent(event);
+    if (isShapeTool(current.tool)) {
+      current.points = [current.points[0], point];
+      setLive({ ...current, points: current.points });
+      return;
+    }
     const last = current.points[current.points.length - 1];
     const dx = point.x - last.x;
     const dy = point.y - last.y;
@@ -193,6 +288,7 @@ export function Whiteboard({
     drawingRef.current = null;
     setLive(null);
     if (!canDrawRef.current) return;
+    if (isShapeTool(current.tool) && current.points.length < 2) return;
     const stroke = { ...current, points: limitPoints(current.points) };
     void commit({ type: "stroke", page: activePage, stroke });
   };
@@ -206,6 +302,10 @@ export function Whiteboard({
       }
     }
   };
+
+  useEffect(() => {
+    undoRef.current = undo;
+  });
 
   const clear = () => {
     if ((pages[activePage] ?? []).length === 0) return;
@@ -231,7 +331,7 @@ export function Whiteboard({
       )}
       aria-label="Shared whiteboard"
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50 px-2 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50/90 px-2 py-2 backdrop-blur">
         <div className="mr-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">
           <PenLine className="h-3.5 w-3.5" />
           Whiteboard
@@ -244,73 +344,74 @@ export function Whiteboard({
 
         {canDraw ? (
           <>
-            <Button
-              type="button"
-              size="icon"
-              variant={tool === "pen" ? "default" : "outline"}
-              className="h-8 w-8"
-              onClick={() => setTool("pen")}
-              aria-label="Pen"
-              aria-pressed={tool === "pen"}
-            >
-              <PenLine className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant={tool === "eraser" ? "default" : "outline"}
-              className="h-8 w-8"
-              onClick={() => setTool("eraser")}
-              aria-label="Eraser"
-              aria-pressed={tool === "eraser"}
-            >
-              <Eraser className="h-4 w-4" />
-            </Button>
+            <div className="flex items-center gap-0.5 rounded-full border border-stone-200 bg-white p-0.5 shadow-sm">
+              {TOOLS.map((option) => {
+                const Icon = option.icon;
+                const active = tool === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={cn(
+                      "flex h-8 w-8 items-center justify-center rounded-full text-stone-600 transition-colors hover:bg-stone-100",
+                      active && "bg-primary text-primary-foreground hover:bg-primary"
+                    )}
+                    onClick={() => setTool(option.id)}
+                    aria-label={option.label}
+                    aria-pressed={active}
+                    title={`${option.label} (${option.key.toUpperCase()})`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </button>
+                );
+              })}
+            </div>
 
-            <div className="mx-1 hidden h-6 w-px bg-stone-200 sm:block" />
+            {tool !== "eraser" && (
+              <div className="flex items-center gap-1 rounded-full border border-stone-200 bg-white px-1.5 py-1 shadow-sm">
+                {WHITEBOARD_COLORS.map((swatch) => (
+                  <button
+                    key={swatch}
+                    type="button"
+                    className={cn(
+                      "h-5 w-5 rounded-full border border-black/10 transition-transform hover:scale-110",
+                      color === swatch && "ring-2 ring-primary ring-offset-1"
+                    )}
+                    style={{ backgroundColor: swatch }}
+                    onClick={() => setColor(swatch)}
+                    aria-label={`Ink color ${swatch}`}
+                    aria-pressed={color === swatch}
+                  />
+                ))}
+              </div>
+            )}
 
-            {WHITEBOARD_COLORS.map((swatch) => (
-              <button
-                key={swatch}
-                type="button"
-                className={cn(
-                  "h-6 w-6 rounded-full border border-black/10",
-                  color === swatch && tool === "pen" && "ring-2 ring-primary ring-offset-2"
-                )}
-                style={{ backgroundColor: swatch }}
-                onClick={() => {
-                  setColor(swatch);
-                  setTool("pen");
-                }}
-                aria-label={`Ink color ${swatch}`}
-              />
-            ))}
-
-            <div className="mx-1 hidden h-6 w-px bg-stone-200 sm:block" />
-
-            {WIDTHS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-md border border-stone-200 bg-white",
-                  width === option.value && tool === "pen" && "border-primary"
-                )}
-                onClick={() => {
-                  setWidth(option.value);
-                  setTool("pen");
-                }}
-                aria-label={`${option.label} stroke`}
-              >
-                <span
-                  className="rounded-full bg-stone-800"
-                  style={{
-                    width: option.id === "thin" ? 4 : option.id === "medium" ? 8 : 12,
-                    height: option.id === "thin" ? 4 : option.id === "medium" ? 8 : 12,
-                  }}
-                />
-              </button>
-            ))}
+            {tool !== "eraser" && (
+              <div className="flex items-center gap-0.5 rounded-full border border-stone-200 bg-white p-0.5 shadow-sm">
+                {WIDTHS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={cn(
+                      "flex h-7 w-7 items-center justify-center rounded-full hover:bg-stone-100",
+                      width === option.value && "bg-stone-200 hover:bg-stone-200"
+                    )}
+                    onClick={() => setWidth(option.value)}
+                    aria-label={`${option.label} stroke`}
+                    aria-pressed={width === option.value}
+                  >
+                    <span
+                      className="rounded-full"
+                      style={{
+                        backgroundColor: color,
+                        width: option.id === "thin" ? 4 : option.id === "medium" ? 7 : 11,
+                        height: option.id === "thin" ? 4 : option.id === "medium" ? 7 : 11,
+                      }}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         ) : role === "student" ? (
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
@@ -342,6 +443,33 @@ export function Whiteboard({
         )}
 
         <div className="ml-auto flex items-center gap-1">
+          <label className="flex h-8 items-center gap-1 rounded-full border border-stone-200 bg-white pl-2 pr-1 text-xs text-stone-600 shadow-sm">
+            <Grid3x3 className="h-3.5 w-3.5" aria-hidden />
+            <span className="sr-only">Board background</span>
+            <select
+              className="h-7 cursor-pointer bg-transparent pr-1 text-xs outline-none"
+              value={background}
+              onChange={(event) => chooseBackground(event.target.value as BoardBackground)}
+              aria-label="Board background"
+            >
+              {BACKGROUNDS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="h-8 w-8 rounded-full"
+            onClick={() => void downloadPage()}
+            aria-label="Download this page"
+            title="Download this page"
+          >
+            <Download className="h-4 w-4" />
+          </Button>
           {canManageBoard && floor.board && (
             <Button
               type="button"
@@ -369,7 +497,7 @@ export function Whiteboard({
             {large ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </Button>
           {canDraw && (
-            <Button type="button" size="icon" variant="outline" className="h-8 w-8" onClick={undo} aria-label="Undo my last stroke">
+            <Button type="button" size="icon" variant="outline" className="h-8 w-8" onClick={undo} aria-label="Undo my last stroke" title="Undo (Ctrl+Z)">
               <Undo2 className="h-4 w-4" />
             </Button>
           )}
@@ -413,7 +541,7 @@ export function Whiteboard({
         )}
       </div>
 
-      <div ref={scrollerRef} className="relative min-h-0 flex-1 overflow-y-auto bg-stone-100">
+      <div ref={scrollerRef} className="relative min-h-0 flex-1 overflow-y-auto bg-slate-100">
         <canvas
           ref={canvasRef}
           style={{ height: pageHeight }}

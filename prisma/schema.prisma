@@ -560,3 +560,13 @@ model CmsEntry {
   value     Json
   updatedAt DateTime @updatedAt
 }
+
+/// Live classroom state shared by every server instance: who may share a
+/// screen or draw ("floor:<roomId>") and the whiteboard pages ("board:<roomId>").
+/// `version` goes up on every change so writes never overwrite each other.
+model ClassroomLiveState {
+  key       String   @id
+  data      Json
+  version   Int      @default(0)
+  updatedAt DateTime @updatedAt
+}

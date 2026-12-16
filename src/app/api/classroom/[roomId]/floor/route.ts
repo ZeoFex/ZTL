@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { resolveClassroomActor } from "@/lib/classroom-connection";
 import type { FloorAction, FloorKind, FloorState } from "@/lib/classroom-floor";
-import { changeFloor, readFloor } from "@/lib/classroom-floor-store";
+import { changeFloor, readFloorVersioned, type VersionedFloor } from "@/lib/classroom-floor-store";
 import {
   findRoomParticipant,
   publishFloorRefresh,
@@ -30,13 +30,18 @@ const schema = z.discriminatedUnion("action", [
   }),
 ]);
 
-function visibleFloor(state: FloorState, role: "student" | "tutor", identity: string): FloorState {
+function visibleFloor(
+  state: VersionedFloor,
+  role: "student" | "tutor",
+  identity: string
+): VersionedFloor {
   if (role === "tutor") return state;
   return {
     screen: state.screen,
     board: state.board,
     requests: state.requests.filter((request) => request.identity === identity),
     boardOpen: state.boardOpen,
+    version: state.version,
   };
 }
 
@@ -64,7 +69,7 @@ export async function GET(
     return NextResponse.json({ error: resolved.error }, { status: resolved.status });
   }
 
-  const floor = await readFloor(roomId);
+  const floor = await readFloorVersioned(roomId);
   return NextResponse.json(
     visibleFloor(floor, resolved.actor.role, resolved.actor.identity),
     { headers: { "Cache-Control": "no-store" } }

@@ -72,8 +72,15 @@ export function FloorProvider({
     board: null,
   });
   const floorRef = useRef(floor);
+  const versionRef = useRef(-1);
 
-  const applyState = useCallback((next: FloorState) => {
+  const applyState = useCallback((next: FloorState & { version?: number }) => {
+    // Answers can arrive out of order. Never let an older one undo a newer one,
+    // which made permissions flick on and off.
+    if (typeof next.version === "number" && next.version >= 0) {
+      if (next.version < versionRef.current) return;
+      versionRef.current = next.version;
+    }
     setFloor({
       screen: next.screen ?? null,
       board: next.board ?? null,

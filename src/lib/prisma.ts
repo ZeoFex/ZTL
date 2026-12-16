@@ -37,10 +37,10 @@ function getPrismaClient(): PrismaClient {
   ) {
     return cached;
   }
+  // Keep one client (and one connection pool) per server instance. Without this,
+  // production built a new pool for every query.
   const client = createPrismaClient();
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.prisma = client;
-  }
+  globalForPrisma.prisma = client;
   return client;
 }
 

@@ -7,7 +7,24 @@ export const WHITEBOARD_COLORS = [
   "#16a34a",
   "#9333ea",
   "#ea580c",
+  "#0891b2",
+  "#db2777",
+  "#facc15",
 ] as const;
+
+/** Freehand tools draw a path; shape tools use the first and last point. */
+export const FREEHAND_TOOLS = ["pen", "highlighter", "eraser"] as const;
+export const SHAPE_TOOLS = ["line", "arrow", "rect", "ellipse"] as const;
+export type WhiteboardTool = (typeof FREEHAND_TOOLS)[number] | (typeof SHAPE_TOOLS)[number];
+
+export function isShapeTool(tool: WhiteboardTool): tool is (typeof SHAPE_TOOLS)[number] {
+  return (SHAPE_TOOLS as readonly string[]).includes(tool);
+}
+
+const ALL_TOOLS: readonly string[] = [...FREEHAND_TOOLS, ...SHAPE_TOOLS];
+
+/** How the board looks behind the ink. Each viewer picks their own. */
+export type BoardBackground = "plain" | "lines" | "grid" | "dots";
 
 export const MAX_WHITEBOARD_PAGES = 8;
 
@@ -16,7 +33,7 @@ export type WhiteboardPoint = { x: number; y: number };
 export type WhiteboardStroke = {
   id: string;
   authorId: string;
-  tool: "pen" | "eraser";
+  tool: WhiteboardTool;
   color: string;
   width: number;
   points: WhiteboardPoint[];
@@ -112,7 +129,7 @@ function isStroke(value: unknown): value is WhiteboardStroke {
   if (typeof stroke.authorId !== "string" || stroke.authorId.length < 1 || stroke.authorId.length > 128) {
     return false;
   }
-  if (stroke.tool !== "pen" && stroke.tool !== "eraser") return false;
+  if (typeof stroke.tool !== "string" || !ALL_TOOLS.includes(stroke.tool)) return false;
   if (typeof stroke.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(stroke.color)) return false;
   if (typeof stroke.width !== "number" || stroke.width < 0.001 || stroke.width > 0.08) return false;
   if (!Array.isArray(stroke.points) || stroke.points.length < 1 || stroke.points.length > MAX_POINTS) {
