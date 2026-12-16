@@ -33,7 +33,7 @@ html:has(.tutor-shell) body {
   overflow: hidden;
 }
 
-/* Tutor portal — blue / white Zeolive theme (always light, even if site is dark) */
+/* Tutor portal — blue / white ZTL theme (always light, even if site is dark) */
 .tutor-shell {
   color-scheme: light;
   background: #eef4fb;

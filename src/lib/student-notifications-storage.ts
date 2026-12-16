@@ -1,4 +1,4 @@
-const STORAGE_KEY = "zoelive-student-notifications-read";
+const STORAGE_KEY = "ztl-student-notifications-read";
 
 export function getReadStudentNotificationIds(): Set<string> {
   if (typeof window === "undefined") return new Set();

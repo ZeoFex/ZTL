@@ -1,4 +1,4 @@
-const STORAGE_KEY = "zoelive-admin-notifications-read";
+const STORAGE_KEY = "ztl-admin-notifications-read";
 
 export function getReadNotificationIds(): Set<string> {
   if (typeof window === "undefined") return new Set();

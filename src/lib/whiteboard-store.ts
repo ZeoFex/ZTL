@@ -14,11 +14,11 @@ export type BoardState = {
 };
 
 const globalStore = globalThis as unknown as {
-  __zeoliveWhiteboard?: Map<string, BoardState>;
+  __ztlWhiteboard?: Map<string, BoardState>;
 };
 
-const boards = globalStore.__zeoliveWhiteboard ?? new Map<string, BoardState>();
-globalStore.__zeoliveWhiteboard = boards;
+const boards = globalStore.__ztlWhiteboard ?? new Map<string, BoardState>();
+globalStore.__ztlWhiteboard = boards;
 
 const writeChains = new Map<string, Promise<void>>();
 

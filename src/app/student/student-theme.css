@@ -33,7 +33,7 @@ html:has(.student-shell) body {
   overflow: hidden;
 }
 
-/* Student portal — blue / white Zeolive theme (always light, even if site is dark) */
+/* Student portal — blue / white ZTL theme (always light, even if site is dark) */
 .student-shell {
   color-scheme: light;
   background: #eef4fb;

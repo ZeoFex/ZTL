@@ -9,11 +9,11 @@ import {
 const TTL_SECONDS = 60 * 60 * 8;
 
 const globalStore = globalThis as unknown as {
-  __zeoliveFloor?: Map<string, FloorState>;
+  __ztlFloor?: Map<string, FloorState>;
 };
 
-const floors = globalStore.__zeoliveFloor ?? new Map<string, FloorState>();
-globalStore.__zeoliveFloor = floors;
+const floors = globalStore.__ztlFloor ?? new Map<string, FloorState>();
+globalStore.__ztlFloor = floors;
 
 const writeChains = new Map<string, Promise<void>>();
 

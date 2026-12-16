@@ -87,6 +87,13 @@ export function getBaseUrlFromHeaders(headers: Headers): string | undefined {
 export function getAppBaseUrlFromRequest(
   request: Request | { headers: Headers }
 ): string {
+  // In production, links in emails (password reset, recommendations) must not
+  // follow the request's Host header, which a caller can forge to send a
+  // victim a reset link that points at another site.
+  if (process.env.NODE_ENV === "production") {
+    const configured = pickConfiguredBaseUrl() ?? inferDeploymentBaseUrl();
+    if (configured) return configured;
+  }
   const fromHeaders = getBaseUrlFromHeaders(request.headers);
   if (fromHeaders) return fromHeaders;
   return getAppBaseUrl();

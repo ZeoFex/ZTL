@@ -444,7 +444,7 @@ export default function TutorOnboardingPage() {
       {step === "not-qualified" && (
         <div className="space-y-4 text-center">
           <p className="text-sm text-muted-foreground">
-            Based on your education level, you are not eligible to tutor on Zeolive at this
+            Based on your education level, you are not eligible to tutor on ZTL at this
             time.
           </p>
           <Button variant="outline" onClick={() => router.push("/")}>

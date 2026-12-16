@@ -24,7 +24,7 @@ export function defaultPlatformSettings(): PlatformSettings {
   return {
     maintenanceMode: false,
     maintenanceMessage:
-      "Zeolive is temporarily unavailable for scheduled maintenance. Please check back soon.",
+      "ZTL is temporarily unavailable for scheduled maintenance. Please check back soon.",
     allowStudentSignup: true,
     allowTutorSignup: true,
     classroomChatEnabled: true,

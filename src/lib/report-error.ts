@@ -1,6 +1,6 @@
 export function reportError(scope: string, error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  console.error(`[zeolive] ${scope}: ${message}`);
+  console.error(`[ztl] ${scope}: ${message}`);
   const webhook = process.env.ERROR_WEBHOOK_URL?.trim();
   if (!webhook) return;
   void fetch(webhook, {

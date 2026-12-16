@@ -402,7 +402,7 @@ export function Controls({
       {isPhone && moreOpen && (
         <div
           className="absolute inset-x-2 bottom-[calc(100%+0.5rem)] z-40 rounded-3xl border border-border bg-card p-3 shadow-2xl"
-          style={{ animation: "zeolive-sheet-up 180ms ease-out" }}
+          style={{ animation: "ztl-sheet-up 180ms ease-out" }}
         >
           <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-muted-foreground/30" />
           <p className="mb-2 px-1 text-center text-xs font-medium text-muted-foreground">

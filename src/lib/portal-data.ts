@@ -65,7 +65,7 @@ export async function listApprovedTutors(viewerTimeZone = "UTC"): Promise<Tutor[
         tutorTimeZone: user.timeZone && isKnownTimeZone(user.timeZone) ? user.timeZone : "UTC",
         viewerTimeZone: zone,
       }),
-      bio: profile.bio ?? "Verified Zeolive tutor.",
+      bio: profile.bio ?? "Verified ZTL tutor.",
       experience: profile.experience
         ? parseInt(profile.experience, 10) || 0
         : 0,

@@ -114,7 +114,7 @@ export async function getStudentNotifications(
     items.push({
       id: "welcome",
       type: "welcome",
-      title: "Welcome to Zeolive",
+      title: "Welcome to ZTL",
       message: "Browse tutors and book your first live session when you're ready.",
       href: routes.student.book,
       createdAt: profile.createdAt.toISOString(),

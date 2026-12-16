@@ -377,7 +377,7 @@ export function TermsCheckbox({
             compact ? "text-xs" : "text-sm leading-relaxed"
           )}
         >
-          I accept the Zeolive Terms and Agreements *
+          I accept the ZTL Terms and Agreements *
         </Label>
       </div>
       {error && (

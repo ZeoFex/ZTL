@@ -51,7 +51,7 @@ export async function GET(
   const messages = await listMessagesForConversation(conversationId);
   conversation.messageCount = messages.length;
 
-  const filenameBase = `zeolive-conversation-${conversationId.slice(0, 8)}`;
+  const filenameBase = `ztl-conversation-${conversationId.slice(0, 8)}`;
 
   if (format === "json") {
     const json = buildTranscriptJson(conversation, messages);
