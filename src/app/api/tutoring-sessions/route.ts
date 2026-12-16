@@ -1,20 +1,17 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
-import { getAppBaseUrl } from "@/lib/app-url";
-import { isKnownTimeZone, isSeatFull } from "@/lib/availability";
-import { tutorParticipantLimit } from "@/lib/participant-limit";
+import { isKnownTimeZone } from "@/lib/availability";
 import { assertHourIsOpen } from "@/lib/booking-hours";
-import { buildSessionIcs } from "@/lib/calendar-ics";
-import { sendBookingNotificationEmails } from "@/lib/email/booking";
-import { getOrCreateConversation } from "@/lib/messaging";
+import { bookOpenSlot } from "@/lib/book-session";
 import { tutorTeachesSubject } from "@/lib/lectures";
+import { tutorCharges } from "@/lib/payments/fees";
+import { PaystackError, paymentsEnabled } from "@/lib/payments/paystack";
+import { startCheckout } from "@/lib/payments/service";
 import { listPortalSessionsForUser } from "@/lib/portal-data";
 import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/report-error";
 import { sendDueSessionReminders } from "@/lib/session-reminders";
-import { buildDisplayName } from "@/lib/user-name";
-import { randomBytes } from "crypto";
 
 const createSchema = z.object({
   tutorId: z.string().min(1),
@@ -26,7 +23,7 @@ const createSchema = z.object({
   startNow: z.boolean().optional(),
 });
 
-/** Create a tutoring session (booking without payment for now). */
+/** Book a tutoring session, or start Paystack checkout when the tutor charges. */
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -52,6 +49,7 @@ export async function POST(request: Request) {
       prisma.user.findUnique({
         where: { id: session.user.id },
         select: {
+          id: true,
           email: true,
           name: true,
           firstName: true,
@@ -110,173 +108,56 @@ export async function POST(request: Request) {
     }
 
     const title = data.title ?? "Live tutoring session";
-    const studentName =
-      student.name ??
-      buildDisplayName({
-        firstName: student.firstName ?? "",
-        middleName: student.middleName,
-        lastName: student.lastName ?? "",
-      }) ??
-      "Student";
-    const tutorName =
-      tutor.name ??
-      buildDisplayName({
-        firstName: tutor.firstName ?? "",
-        middleName: tutor.middleName,
-        lastName: tutor.lastName ?? "",
-      }) ??
-      "Tutor";
 
-    const sharedBooking = data.startNow
-      ? null
-      : await prisma.tutoringSession.findFirst({
-          where: {
-            tutorId: tutor.id,
-            shareable: false,
-            status: { in: ["SCHEDULED", "ACTIVE"] },
-            scheduledAt,
-          },
-          include: { participants: { select: { studentId: true } } },
-        });
-
-    if (sharedBooking) {
-      const alreadyIn =
-        sharedBooking.studentId === session.user.id ||
-        sharedBooking.participants.some((participant) => participant.studentId === session.user.id);
-      if (!alreadyIn && isSeatFull(sharedBooking.participants.length, sharedBooking.seatLimit)) {
-        return NextResponse.json({ error: "This time is full" }, { status: 409 });
-      }
-      if (!alreadyIn) {
-        await prisma.sessionParticipant.create({
-          data: {
-            tutoringSessionId: sharedBooking.id,
-            studentId: session.user.id,
-          },
-        });
-        await getOrCreateConversation(session.user.id, tutor.id);
-      }
-
-      const classroomPath = `/classroom/${sharedBooking.roomId}`;
-      const classroomUrl = `${getAppBaseUrl()}${classroomPath}`;
-      if (!alreadyIn) {
-        try {
-          await sendBookingNotificationEmails({
-            student: { email: student.email, name: studentName },
-            tutor: { email: tutor.email, name: tutorName },
-            title: sharedBooking.title ?? title,
-            subject,
-            scheduledAt: sharedBooking.scheduledAt,
-            classroomUrl,
-            timeZone: openHour.hours.timeZone,
-            ics: buildSessionIcs({
-              uid: sharedBooking.id,
-              title: sharedBooking.title ?? title,
-              start: sharedBooking.scheduledAt,
-              url: classroomUrl,
-              description: `${subject} with ${tutorName}`,
-            }),
-          });
-        } catch (emailError) {
-          reportError("booking-email", emailError);
-        }
-      }
-
-      return NextResponse.json({
-        id: sharedBooking.id,
-        roomId: sharedBooking.roomId,
-        classroomUrl: classroomPath,
-        grouped: !alreadyIn,
-        alreadyBooked: alreadyIn,
-      });
-    }
-
-    const roomId = `session-${randomBytes(12).toString("hex")}`;
-
-    let tutoringSession = await prisma.tutoringSession.create({
-      data: {
-        roomId,
+    // Tutors who set a price are paid first; the class is booked once Paystack confirms.
+    if (paymentsEnabled() && tutorCharges(tutor.tutorProfile?.hourlyRate)) {
+      const checkout = await startCheckout({
+        kind: "BOOKING",
         studentId: session.user.id,
+        studentEmail: student.email,
         tutorId: tutor.id,
-        title,
+        hourlyRate: tutor.tutorProfile!.hourlyRate!,
         subject,
-        scheduledAt,
-        status: "SCHEDULED",
-        shareable: false,
-        seatLimit: await tutorParticipantLimit(tutor.id),
-      },
-    });
-
-    const earlier = await prisma.tutoringSession.findFirst({
-      where: {
-        tutorId: tutor.id,
-        shareable: false,
-        scheduledAt,
-        status: { in: ["SCHEDULED", "ACTIVE"] },
-        id: { not: tutoringSession.id },
-        createdAt: { lt: tutoringSession.createdAt },
-      },
-    });
-    if (earlier) {
-      const occupied = await prisma.tutoringSession.findUnique({
-        where: { id: earlier.id },
-        select: { seatLimit: true, _count: { select: { participants: true } } },
-      });
-      if (occupied && isSeatFull(occupied._count.participants, occupied.seatLimit)) {
-        await prisma.tutoringSession.delete({ where: { id: tutoringSession.id } });
-        return NextResponse.json({ error: "This time is full" }, { status: 409 });
-      }
-      await prisma.sessionParticipant.upsert({
-        where: {
-          tutoringSessionId_studentId: {
-            tutoringSessionId: earlier.id,
-            studentId: session.user.id,
-          },
-        },
-        create: {
-          tutoringSessionId: earlier.id,
-          studentId: session.user.id,
-        },
-        update: {},
-      });
-      await prisma.tutoringSession.delete({ where: { id: tutoringSession.id } });
-      tutoringSession = earlier;
-    }
-
-    await getOrCreateConversation(session.user.id, tutor.id);
-
-    const classroomPath = `/classroom/${tutoringSession.roomId}`;
-    const classroomUrl = `${getAppBaseUrl()}${classroomPath}`;
-
-    try {
-      await sendBookingNotificationEmails({
-        student: { email: student.email, name: studentName },
-        tutor: { email: tutor.email, name: tutorName },
         title,
-        subject,
-        scheduledAt: tutoringSession.scheduledAt,
-        classroomUrl,
+        scheduledAt,
+        startNow: data.startNow,
+        durationMinutes: 60,
         timeZone: openHour.hours.timeZone,
-        ics: buildSessionIcs({
-          uid: tutoringSession.id,
-          title,
-          start: tutoringSession.scheduledAt,
-          url: classroomUrl,
-          description: `${subject} with ${tutorName}`,
-        }),
       });
-    } catch (emailError) {
-      reportError("booking-email", emailError);
+      return NextResponse.json({
+        paymentRequired: true,
+        checkoutUrl: checkout.checkoutUrl,
+        reference: checkout.payment.reference,
+        total: checkout.price.totalAmount,
+      });
     }
 
+    const booked = await bookOpenSlot({
+      student,
+      tutor,
+      title,
+      subject,
+      scheduledAt,
+      startNow: data.startNow,
+      timeZone: openHour.hours.timeZone,
+    });
+    if (!booked.ok) {
+      return NextResponse.json({ error: booked.error }, { status: booked.status });
+    }
     return NextResponse.json({
-      id: tutoringSession.id,
-      roomId: tutoringSession.roomId,
-      classroomUrl: classroomPath,
-      grouped: Boolean(earlier),
+      id: booked.sessionId,
+      roomId: booked.roomId,
+      classroomUrl: booked.classroomUrl,
+      grouped: booked.grouped,
+      alreadyBooked: booked.alreadyBooked,
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    }
+    if (error instanceof PaystackError) {
+      reportError("paystack-checkout", error);
+      return NextResponse.json({ error: "Payment could not start. Please try again." }, { status: 502 });
     }
     reportError("create-session", error);
     return NextResponse.json({ error: "Could not create session" }, { status: 500 });

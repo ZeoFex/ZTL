@@ -89,7 +89,12 @@ function SessionList({
                     variant="outline"
                     className="w-full rounded-xl sm:w-auto"
                     onClick={async () => {
-                      if (!window.confirm("Leave this booking? The hour stays open for the other students.")) return;
+                      if (
+                        !window.confirm(
+                          "Cancel this booking? If you paid, you get a full refund when you cancel 12 hours or more before the class, and half the lesson price back if it is later."
+                        )
+                      )
+                        return;
                       const response = await fetch(`/api/tutoring-sessions/${session.id}`, {
                         method: "PATCH",
                         headers: { "Content-Type": "application/json" },
@@ -101,7 +106,7 @@ function SessionList({
                         toast.error(json.error ?? "Could not cancel the booking");
                         return;
                       }
-                      toast.success("Booking cancelled");
+                      toast.success("Booking cancelled. Any refund goes back to how you paid.");
                       onChanged();
                     }}
                   >

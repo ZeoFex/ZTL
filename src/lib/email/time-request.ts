@@ -89,3 +89,40 @@ ZTL Support`;
     html,
   });
 }
+
+/** The tutor accepted; the student pays to confirm the lesson. */
+export async function sendTimeRequestPayNow(params: {
+  to: string;
+  studentName: string;
+  tutorName: string;
+  subject: string;
+  proposedAt: Date;
+  timeZone?: string | null;
+  total: string;
+  payUrl: string;
+}) {
+  const when = formatWhen(params.proposedAt, params.timeZone);
+  const text = `Hello ${params.studentName},
+
+${params.tutorName} accepted your ${params.subject} lesson at ${when}.
+
+Pay ${params.total} to confirm it. The lesson is booked as soon as your payment goes through:
+${params.payUrl}
+
+Regards,
+ZTL Support`;
+  const html = `
+    <p>Hello ${escapeHtml(params.studentName)},</p>
+    <p>${escapeHtml(params.tutorName)} accepted your ${escapeHtml(params.subject)} lesson at <strong>${escapeHtml(when)}</strong>.</p>
+    <p>Pay <strong>${escapeHtml(params.total)}</strong> to confirm it. The lesson is booked as soon as your payment goes through.</p>
+    <p><a href="${params.payUrl}">Pay and confirm</a></p>
+    <p>Regards,<br>ZTL Support</p>
+  `.trim();
+  return sendEmail({
+    channel: "support",
+    to: params.to,
+    subject: `ZTL — ${params.tutorName} accepted your lesson time`,
+    text,
+    html,
+  });
+}
