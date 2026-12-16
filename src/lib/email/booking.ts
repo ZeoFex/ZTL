@@ -1,6 +1,6 @@
 import { sendEmail } from "@/lib/email/transport";
 
-function formatWhen(date: Date, timeZone?: string | null) {
+export function formatWhen(date: Date, timeZone?: string | null) {
   const when = date.toLocaleString("en-GB", {
     dateStyle: "full",
     timeStyle: "short",

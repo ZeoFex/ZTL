@@ -383,7 +383,7 @@ model TutorProfile {
   onboardingComplete Boolean                 @default(false)
   verificationStatus TutorVerificationStatus @default(PENDING)
   verified           Boolean                 @default(false)
-  rating             Float                   @default(4.8)
+  rating             Float                   @default(0)
   reviewCount        Int                     @default(0)
   featuredOnHomepage Boolean                 @default(false)
   participantLimit   Int                     @default(50)
@@ -569,4 +569,32 @@ model ClassroomLiveState {
   data      Json
   version   Int      @default(0)
   updatedAt DateTime @updatedAt
+}
+
+enum TimeRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+/// A student asks a tutor for a time outside the tutor's open hours. Nothing is
+/// booked until the tutor accepts; accepting creates the TutoringSession.
+model SessionTimeRequest {
+  id              String            @id @default(cuid())
+  studentId       String
+  tutorId         String
+  subject         String
+  proposedAt      DateTime
+  durationMinutes Int               @default(60)
+  message         String?           @db.Text
+  status          TimeRequestStatus @default(PENDING)
+  responseNote    String?           @db.Text
+  sessionId       String?
+  respondedAt     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([tutorId, status])
+  @@index([studentId, status])
 }

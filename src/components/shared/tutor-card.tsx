@@ -8,6 +8,13 @@ import { tutorPhotos } from "@/lib/site-images";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { Tutor } from "@/types";
 
+/** Real ratings only. A tutor with no reviews yet is shown as new. */
+function ratingLabel(tutor: Pick<Tutor, "rating" | "reviewCount">) {
+  if (!tutor.reviewCount) return "New tutor · no reviews yet";
+  const rating = Number.isFinite(tutor.rating) ? tutor.rating.toFixed(1) : "0.0";
+  return `★ ${rating} · ${tutor.reviewCount} ${tutor.reviewCount === 1 ? "review" : "reviews"}`;
+}
+
 function initials(name: string) {
   return name
     .split(" ")
@@ -53,9 +60,7 @@ export function TutorCard({
             )}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{tutor.subject}</p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {tutor.rating} · {tutor.reviewCount} reviews
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{ratingLabel(tutor)}</p>
           <div className="mt-4 flex items-center justify-between text-sm">
             <span className="font-medium tabular-nums">
               {formatCurrency(tutor.hourlyRate)}
@@ -99,9 +104,7 @@ export function TutorCard({
               )}
             </div>
             <p className="text-sm text-muted-foreground">{tutor.subject}</p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {tutor.rating} · {tutor.reviewCount} reviews
-            </p>
+            <p className="mt-2 text-sm text-muted-foreground">{ratingLabel(tutor)}</p>
           </div>
         </div>
         <div className="mt-4 flex items-center justify-between text-sm">

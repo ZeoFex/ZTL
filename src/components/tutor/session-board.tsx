@@ -9,6 +9,7 @@ import { TutorPageHeader } from "@/components/layout/tutor-page-header";
 import { MeetingCamera } from "@/components/meetings/meeting-camera";
 import { EndedMeetingActions } from "@/components/tutor/ended-meeting-actions";
 import { ScheduleMeetingDialog } from "@/components/tutor/schedule-meeting-dialog";
+import { TimeRequestsPanel } from "@/components/scheduling/time-requests-panel";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { browserTimeZone } from "@/lib/availability";
@@ -57,6 +58,8 @@ export function TutorSessionBoard({ kind }: { kind: "scheduling" | "booking" }) 
         }
         actions={scheduling ? <ScheduleMeetingDialog onScheduled={load} /> : undefined}
       />
+
+      {!scheduling && <TimeRequestsPanel role="tutor" onBooked={load} />}
 
       {loading ? (
         <p className="text-sm text-slate-500">Loading sessions…</p>

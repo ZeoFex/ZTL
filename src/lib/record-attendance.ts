@@ -67,7 +67,7 @@ export async function refreshTutorRating(tutorId: string) {
     _count: { rating: true },
   });
   const reviewCount = summary._count.rating;
-  const rating = summary._avg.rating == null ? 4.8 : Math.round(summary._avg.rating * 10) / 10;
+  const rating = summary._avg.rating == null ? 0 : Math.round(summary._avg.rating * 10) / 10;
   await prisma.tutorProfile.updateMany({
     where: { userId: tutorId },
     data: { rating, reviewCount },
