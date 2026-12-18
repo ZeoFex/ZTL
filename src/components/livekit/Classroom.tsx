@@ -19,6 +19,7 @@ import { ParticipantGrid } from "@/components/livekit/ParticipantGrid";
 import { ScreenShareStage } from "@/components/livekit/ScreenShareStage";
 import { Whiteboard } from "@/components/livekit/Whiteboard";
 import { ClassroomLayoutProvider, useClassroomLayout } from "@/components/livekit/classroom-layout-context";
+import { ActivityOverlay, ActivityProvider } from "@/components/livekit/class-activity";
 import { FloorProvider, FloorRequestBanner, useFloor } from "@/components/livekit/floor-control";
 import { SessionHeader } from "@/components/livekit/SessionHeader";
 import { WaitingRoom } from "@/components/livekit/WaitingRoom";
@@ -560,7 +561,7 @@ function ClassroomRoomInner({
           isScreenSharing && "max-md:flex-col"
         )}
       >
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           {showWaitingRoom ? (
             <WaitingRoom />
           ) : whiteboardVisible ? (
@@ -578,6 +579,7 @@ function ClassroomRoomInner({
           ) : (
             <ParticipantGrid className="min-h-0 flex-1" />
           )}
+          {!showWaitingRoom && <ActivityOverlay />}
         </main>
 
         {showSidePanel && (
@@ -655,6 +657,7 @@ function ClassroomRoom({
   return (
     <ClassroomLayoutProvider>
       <FloorProvider roomId={session.roomId} role={session.participantRole}>
+      <ActivityProvider roomId={session.roomId} role={session.participantRole}>
       <ClassroomRoomInner
         session={session}
         publishAudio={publishAudio}
@@ -663,6 +666,7 @@ function ClassroomRoom({
         onLeft={onLeft}
         onExit={onExit}
       />
+      </ActivityProvider>
       </FloorProvider>
     </ClassroomLayoutProvider>
   );

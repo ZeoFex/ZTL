@@ -1,3 +1,4 @@
+import { clearActivity } from "@/lib/class-activity-store";
 import { clearFloor } from "@/lib/classroom-floor-store";
 import { getPlatformSettings } from "@/lib/platform-settings";
 import { prisma } from "@/lib/prisma";
@@ -27,7 +28,11 @@ export async function closeExpiredSessions(now = new Date()) {
   });
   await Promise.all(
     due.map((session) =>
-      Promise.all([clearWhiteboard(session.roomId), clearFloor(session.roomId)])
+      Promise.all([
+        clearWhiteboard(session.roomId),
+        clearFloor(session.roomId),
+        clearActivity(session.roomId),
+      ])
     )
   );
   return due.length;

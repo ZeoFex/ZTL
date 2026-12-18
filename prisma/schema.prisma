@@ -97,6 +97,7 @@ model User {
   limitRequests   ParticipantLimitRequest[]
   attendanceRows  SessionAttendance[]       @relation("AttendanceUser")
   reportsFiled    SessionReport[]           @relation("ReportAuthor")
+  starsEarned     ClassStar[]               @relation("StarsEarned")
 }
 
 enum TutoringSessionStatus {
@@ -133,6 +134,7 @@ model TutoringSession {
   attendance     SessionAttendance[]
   reports        SessionReport[]
   materials      StudyMaterial[]
+  stars          ClassStar[]
 
   @@index([studentId])
   @@index([tutorId])
@@ -572,6 +574,20 @@ model CmsEntry {
 /// Live classroom state shared by every server instance: who may share a
 /// screen or draw ("floor:<roomId>") and the whiteboard pages ("board:<roomId>").
 /// `version` goes up on every change so writes never overwrite each other.
+/// Stars a tutor gave a student in one class. One row per student per class.
+model ClassStar {
+  id                String          @id @default(cuid())
+  tutoringSessionId String
+  tutoringSession   TutoringSession @relation(fields: [tutoringSessionId], references: [id], onDelete: Cascade)
+  studentId         String
+  student           User            @relation("StarsEarned", fields: [studentId], references: [id], onDelete: Cascade)
+  count             Int             @default(0)
+  updatedAt         DateTime        @updatedAt
+
+  @@unique([tutoringSessionId, studentId])
+  @@index([studentId])
+}
+
 model ClassroomLiveState {
   key       String   @id
   data      Json

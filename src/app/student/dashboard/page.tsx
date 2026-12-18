@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Clock, Plus, TrendingUp, Users } from "lucide-react";
+import { BookOpen, Clock, Plus, Star, Users } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
@@ -34,6 +34,7 @@ export default function StudentDashboardPage() {
     completedCount: 0,
     tutorCount: 0,
   });
+  const [stars, setStars] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -47,8 +48,11 @@ export default function StudentDashboardPage() {
       fetch("/api/student/notifications", { credentials: "same-origin" }).then((r) =>
         r.json()
       ),
+      fetch("/api/student/stars", { credentials: "same-origin" })
+        .then((r) => r.json())
+        .catch(() => ({ total: 0 })),
     ])
-      .then(([sessionsData, tutorsData, notifData]) => {
+      .then(([sessionsData, tutorsData, notifData, starsData]) => {
         const allSessions = (sessionsData.sessions ?? []) as PortalSession[];
         const upcomingSessions = allSessions.filter(
           (s) => s.status === "SCHEDULED" || s.status === "ACTIVE"
@@ -61,6 +65,7 @@ export default function StudentDashboardPage() {
         });
         setTutors((tutorsData.tutors ?? []).slice(0, 3));
         setNotifications((notifData.items ?? []).slice(0, 3));
+        setStars(typeof starsData?.total === "number" ? starsData.total : 0);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -89,11 +94,7 @@ export default function StudentDashboardPage() {
           icon={Clock}
         />
         <StudentStatCard title="Tutors" value={stats.tutorCount} icon={Users} />
-        <StudentStatCard
-          title="On platform"
-          value={tutors.length > 0 ? "Active" : "—"}
-          icon={TrendingUp}
-        />
+        <StudentStatCard title="Stars earned" value={stars} icon={Star} />
       </div>
 
       <div className="student-card mt-6 p-4 sm:p-6">
