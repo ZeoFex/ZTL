@@ -103,17 +103,19 @@ export async function listPortalSessionsForUser(
 ): Promise<PortalSession[]> {
   const { closeExpiredSessions } = await import("@/lib/expire-sessions");
   await closeExpiredSessions();
+  // Peer study sessions live on the study group page, not in class lists.
   const where =
     role === "TUTOR"
-      ? { tutorId: userId }
+      ? { tutorId: userId, peerHosted: false }
       : role === "STUDENT"
         ? {
+            peerHosted: false,
             OR: [
               { studentId: userId },
               { participants: { some: { studentId: userId } } },
             ],
           }
-        : {};
+        : { peerHosted: false };
 
   const rows = await prisma.tutoringSession.findMany({
     where,

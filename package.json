@@ -8,7 +8,7 @@
     "build": "prisma generate && node scripts/db-push-on-deploy.mjs && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test src/lib/availability.test.ts src/lib/calendar-ics.test.ts src/lib/session-trust.test.ts src/lib/session-expiry.test.ts src/lib/livekit-url.test.ts src/lib/classroom-floor.test.ts src/lib/upload-folder.test.ts src/lib/whiteboard-tools.test.ts src/lib/time-requests.test.ts src/lib/payments/fees.test.ts src/lib/payments/paystack.test.ts src/lib/class-activity.test.ts src/lib/homework.test.ts",
+    "test": "node --import tsx --test src/lib/availability.test.ts src/lib/calendar-ics.test.ts src/lib/session-trust.test.ts src/lib/session-expiry.test.ts src/lib/livekit-url.test.ts src/lib/classroom-floor.test.ts src/lib/upload-folder.test.ts src/lib/whiteboard-tools.test.ts src/lib/time-requests.test.ts src/lib/payments/fees.test.ts src/lib/payments/paystack.test.ts src/lib/class-activity.test.ts src/lib/homework.test.ts src/lib/study-groups.test.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
