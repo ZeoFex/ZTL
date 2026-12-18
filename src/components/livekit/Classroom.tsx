@@ -8,7 +8,7 @@ import {
   useRoomContext,
 } from "@livekit/components-react";
 import { ConnectionState, DisconnectReason, RoomEvent, type RemoteParticipant } from "livekit-client";
-import { Mic, MicOff, UserMinus } from "lucide-react";
+import { ChevronDown, ChevronUp, Mic, MicOff, Pin, PinOff, UserMinus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -344,6 +344,75 @@ function MeetingPause({
   );
 }
 
+const CAMERA_PIN_KEY = "ztl:board-cameras-pinned";
+
+/**
+ * Cameras under the whiteboard. In a group class (more than one student) they
+ * fold away so the board gets the room, unless the person pins them. A 1-on-1
+ * class keeps them showing.
+ */
+function BoardCameras() {
+  const participants = useParticipants();
+  const studentCount = participants.filter(
+    (participant) => parseParticipantRole(participant.metadata) !== "tutor"
+  ).length;
+  const group = studentCount > 1;
+  const [pinned, setPinned] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem(CAMERA_PIN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [peek, setPeek] = useState(false);
+
+  if (!group) return <ParticipantGrid variant="filmstrip" />;
+
+  const togglePin = () => {
+    const next = !pinned;
+    setPinned(next);
+    if (!next) setPeek(false);
+    try {
+      window.localStorage.setItem(CAMERA_PIN_KEY, next ? "1" : "0");
+    } catch {
+      /* Private browsing: the choice lasts for this class only. */
+    }
+  };
+  const showing = pinned || peek;
+
+  return (
+    <div className="shrink-0">
+      <div className="flex items-center gap-1 border-t border-border/60 px-2 py-1 text-xs text-muted-foreground">
+        <button
+          type="button"
+          onClick={() => setPeek((value) => !value)}
+          disabled={pinned}
+          className="flex items-center gap-1 rounded-full px-2 py-1 hover:bg-muted disabled:hover:bg-transparent"
+          aria-expanded={showing}
+        >
+          {showing ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+          {showing ? "Cameras" : `Show cameras (${participants.length})`}
+        </button>
+        <button
+          type="button"
+          onClick={togglePin}
+          className={cn(
+            "ml-auto flex items-center gap-1 rounded-full px-2 py-1 hover:bg-muted",
+            pinned && "text-primary"
+          )}
+          aria-pressed={pinned}
+          title={pinned ? "Let cameras fold away while the board is open" : "Keep cameras showing"}
+        >
+          {pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+          {pinned ? "Unpin" : "Pin cameras"}
+        </button>
+      </div>
+      {showing && <ParticipantGrid variant="filmstrip" className="border-t-0 pt-0" />}
+    </div>
+  );
+}
+
 function ClassroomRoomInner({
   session,
   publishAudio,
@@ -574,7 +643,7 @@ function ClassroomRoomInner({
                 />
                 {isScreenSharing && <ScreenShareStage layout="side" />}
               </div>
-              <ParticipantGrid variant="filmstrip" />
+              <BoardCameras />
             </div>
           ) : (
             <ParticipantGrid className="min-h-0 flex-1" />
