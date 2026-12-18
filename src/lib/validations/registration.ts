@@ -46,9 +46,36 @@ export const studentRegistrationSchema = z
     schoolType: z.enum(schoolTypeValues),
     schoolName: z.string().optional(),
     schoolRegionState: z.string().optional(),
+    registeredByParent: z.boolean().optional(),
+    parentName: z.string().max(120).optional(),
+    parentEmail: z.string().max(254).optional(),
+    parentPhone: z.string().max(40).optional(),
     ...termsField,
   })
   .superRefine((data, ctx) => {
+    if (data.registeredByParent) {
+      if (!data.parentName?.trim() || data.parentName.trim().length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Enter your name as the parent or guardian",
+          path: ["parentName"],
+        });
+      }
+      if (!z.string().email().safeParse(data.parentEmail?.trim() ?? "").success) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Enter a valid email for lesson reports",
+          path: ["parentEmail"],
+        });
+      }
+      if (!data.parentPhone?.trim() || data.parentPhone.replace(/\D/g, "").length < 7) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Enter a phone number we can reach you on",
+          path: ["parentPhone"],
+        });
+      }
+    }
     if (data.schoolType !== "HOME_SCHOOL") {
       if (!data.schoolName?.trim()) {
         ctx.addIssue({

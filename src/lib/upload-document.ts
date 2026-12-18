@@ -241,3 +241,16 @@ export async function saveRecordingFile(
 
   return uploadWithCloudinaryFallback(file, `recordings/${sessionId}`);
 }
+
+/** Homework files: the tutor's sheet or a student's answer (PDF, Word, slides, image, text). */
+export async function saveHomeworkFile(
+  file: File,
+  userId: string,
+  maxMb = DEFAULT_MAX_MB
+): Promise<string> {
+  const validationError = validateStudyMaterialFile(file, maxMb);
+  if (validationError) {
+    throw new Error(validationError);
+  }
+  return uploadWithCloudinaryFallback(file, `homework/${userId}`);
+}

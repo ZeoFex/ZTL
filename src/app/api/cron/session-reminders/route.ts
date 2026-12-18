@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sendDueLessonReports } from "@/lib/lesson-report";
 import { sendDueSessionReminders } from "@/lib/session-reminders";
 
 export async function GET(request: Request) {
@@ -9,5 +10,9 @@ export async function GET(request: Request) {
   }
 
   const result = await sendDueSessionReminders();
-  return NextResponse.json(result);
+  const reports = await sendDueLessonReports().catch((error: unknown) => {
+    console.error("[cron] lesson reports failed", error);
+    return { checked: 0, sent: 0 };
+  });
+  return NextResponse.json({ ...result, lessonReports: reports });
 }

@@ -16,6 +16,7 @@ export const routes = {
     scheduling: "/student/scheduling",
     book: "/student/book",
     tutors: "/student/tutors",
+    homework: "/student/homework",
     payments: "/student/payments",
     messages: "/student/messages",
     materials: "/student/materials",
