@@ -26,6 +26,7 @@ export const studentNav: NavItemConfig[] = [
   { href: "/student/classes", label: "Booking sessions", icon: "book-open" },
   { href: "/student/book", label: "Book Session", icon: "calendar" },
   { href: "/student/tutors", label: "Tutors", icon: "users" },
+  { href: "/student/homework", label: "Homework", icon: "clipboard-list" },
   { href: "/student/payments", label: "Payments", icon: "credit-card" },
   { href: "/student/messages", label: "Messages", icon: "message-square" },
   { href: "/student/materials", label: "Materials", icon: "file-text" },

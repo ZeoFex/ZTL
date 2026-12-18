@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  ClipboardList,
   Flag,
   Calendar,
   CreditCard,
@@ -38,7 +39,7 @@ const navIcons: Record<NavIconName, LucideIcon> = {
   "file-text": BookOpen,
   shield: BookOpen,
   "bar-chart": BookOpen,
-  "clipboard-list": BookOpen,
+  "clipboard-list": ClipboardList,
   video: Video,
   flag: Flag,
 };

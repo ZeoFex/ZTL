@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { buildLessonSummary, sendLessonReports, sessionStudentIds } from "@/lib/lesson-report";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { getAppBaseUrl } from "@/lib/app-url";
@@ -148,6 +149,12 @@ export async function GET(
   });
   const canSeeReviews = session.tutorId === userId || authSession.user.role === "ADMIN";
   const materials = await listSessionMaterials(session);
+  const isClassStudent =
+    session.tutorId !== userId && sessionStudentIds(session).includes(userId);
+  const summary =
+    isClassStudent && session.status === "COMPLETED"
+      ? await buildLessonSummary(session.id, userId).catch(() => null)
+      : null;
 
   return NextResponse.json({
     id: session.id,
@@ -176,6 +183,15 @@ export async function GET(
       joinedAt: row.joinedAt.toISOString(),
     })),
     canReview,
+    summary: summary
+      ? {
+          attended: summary.attended,
+          minutesInClass: summary.minutesInClass,
+          stars: summary.stars,
+          quizAnswered: summary.quizAnswered,
+          quizRight: summary.quizRight,
+        }
+      : null,
     myReview: myReview
       ? { rating: myReview.rating, comment: myReview.comment ?? "" }
       : null,
@@ -229,7 +245,12 @@ export async function PATCH(
         where: { id: session.id },
         data: { recap: data.recap.trim() || null },
       });
-      return NextResponse.json({ ok: true });
+      // Notes written after class go out in the parents' lesson report (once).
+      let reportsSent = 0;
+      if (session.status === "COMPLETED") {
+        reportsSent = (await sendLessonReports(session.id).catch(() => ({ sent: 0 }))).sent;
+      }
+      return NextResponse.json({ ok: true, reportsSent });
     }
 
     if (session.status !== "SCHEDULED") {
