@@ -92,16 +92,20 @@ model User {
   recordingDownloadRequests  RecordingDownloadRequest[] @relation("RecordingDownloadRequester")
   recordingDownloadsReviewed RecordingDownloadRequest[] @relation("RecordingDownloadReviewer")
 
-  reviewsWritten    SessionReview[]           @relation("ReviewAuthor")
-  reviewsReceived   SessionReview[]           @relation("ReviewTutor")
-  limitRequests     ParticipantLimitRequest[]
-  attendanceRows    SessionAttendance[]       @relation("AttendanceUser")
-  reportsFiled      SessionReport[]           @relation("ReportAuthor")
-  starsEarned       ClassStar[]               @relation("StarsEarned")
-  studyGroupOwned   StudyGroup?               @relation("StudyGroupOwner")
-  studyGroupMembers StudyGroupMember[]        @relation("StudyGroupMember")
-  groupInvitesSent  StudyGroupTutorInvite[]   @relation("GroupInviteSender")
-  groupInvitesGot   StudyGroupTutorInvite[]   @relation("GroupInviteTutor")
+  reviewsWritten      SessionReview[]           @relation("ReviewAuthor")
+  reviewsReceived     SessionReview[]           @relation("ReviewTutor")
+  limitRequests       ParticipantLimitRequest[]
+  attendanceRows      SessionAttendance[]       @relation("AttendanceUser")
+  reportsFiled        SessionReport[]           @relation("ReportAuthor")
+  homeworkSet         Homework[]                @relation("HomeworkTutor")
+  homeworkSubmissions HomeworkSubmission[]      @relation("HomeworkStudent")
+  quizAnswers         ClassQuizAnswer[]         @relation("QuizStudent")
+  lessonReports       LessonReport[]            @relation("ReportStudent")
+  starsEarned         ClassStar[]               @relation("StarsEarned")
+  studyGroupOwned     StudyGroup?               @relation("StudyGroupOwner")
+  studyGroupMembers   StudyGroupMember[]        @relation("StudyGroupMember")
+  groupInvitesSent    StudyGroupTutorInvite[]   @relation("GroupInviteSender")
+  groupInvitesGot     StudyGroupTutorInvite[]   @relation("GroupInviteTutor")
 }
 
 enum TutoringSessionStatus {
@@ -143,6 +147,9 @@ model TutoringSession {
   attendance     SessionAttendance[]
   reports        SessionReport[]
   materials      StudyMaterial[]
+  homework       Homework[]
+  quizAnswers    ClassQuizAnswer[]
+  lessonReports  LessonReport[]
   stars          ClassStar[]
 
   @@index([studentId])
@@ -324,14 +331,20 @@ model StoredMessage {
 }
 
 model StudentProfile {
-  id                String     @id @default(cuid())
-  userId            String     @unique
-  user              User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  schoolType        SchoolType
-  schoolName        String?
-  schoolRegionState String?
-  createdAt         DateTime   @default(now())
-  updatedAt         DateTime   @updatedAt
+  id                 String     @id @default(cuid())
+  userId             String     @unique
+  user               User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schoolType         SchoolType
+  schoolName         String?
+  schoolRegionState  String?
+  /// A parent filled in the sign-up for their child. Only these students'
+  /// parents get lesson reports by email.
+  registeredByParent Boolean    @default(false)
+  parentName         String?
+  parentEmail        String?
+  parentPhone        String?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 }
 
 model Programme {
@@ -596,6 +609,73 @@ model ClassStar {
 
   @@unique([tutoringSessionId, studentId])
   @@index([studentId])
+}
+
+/// Work a tutor sets for the students of one class.
+model Homework {
+  id                String               @id @default(cuid())
+  tutoringSessionId String
+  tutoringSession   TutoringSession      @relation(fields: [tutoringSessionId], references: [id], onDelete: Cascade)
+  tutorId           String
+  tutor             User                 @relation("HomeworkTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+  title             String
+  instructions      String               @db.Text
+  dueAt             DateTime
+  attachmentUrl     String?
+  attachmentName    String?
+  createdAt         DateTime             @default(now())
+  submissions       HomeworkSubmission[]
+
+  @@index([tutoringSessionId])
+  @@index([tutorId, dueAt])
+}
+
+model HomeworkSubmission {
+  id          String    @id @default(cuid())
+  homeworkId  String
+  homework    Homework  @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     User      @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  text        String?   @db.Text
+  fileUrl     String?
+  fileName    String?
+  submittedAt DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  grade       String?
+  feedback    String?   @db.Text
+  markedAt    DateTime?
+
+  @@unique([homeworkId, studentId])
+  @@index([studentId])
+}
+
+/// One student's answer to one in-class quiz question (a poll with a right answer).
+model ClassQuizAnswer {
+  id                String          @id @default(cuid())
+  tutoringSessionId String
+  tutoringSession   TutoringSession @relation(fields: [tutoringSessionId], references: [id], onDelete: Cascade)
+  pollId            String
+  question          String
+  studentId         String
+  student           User            @relation("QuizStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  correct           Boolean
+  createdAt         DateTime        @default(now())
+
+  @@unique([pollId, studentId])
+  @@index([tutoringSessionId])
+}
+
+/// A lesson report emailed to a parent. One per student per class.
+model LessonReport {
+  id                String          @id @default(cuid())
+  tutoringSessionId String
+  tutoringSession   TutoringSession @relation(fields: [tutoringSessionId], references: [id], onDelete: Cascade)
+  studentId         String
+  student           User            @relation("ReportStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  sentTo            String
+  sentAt            DateTime        @default(now())
+
+  @@unique([tutoringSessionId, studentId])
 }
 
 /// Students study together. Each student can own one group and join many.

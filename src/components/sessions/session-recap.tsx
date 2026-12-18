@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { HomeworkPanel } from "@/components/sessions/homework-panel";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/lib/utils";
@@ -35,6 +36,13 @@ type RecapSession = {
   canReview: boolean;
   myReview: { rating: number; comment: string } | null;
   reviews: { id: string; rating: number; comment: string; studentName: string; createdAt: string }[];
+  summary: {
+    attended: boolean;
+    minutesInClass: number | null;
+    stars: number;
+    quizAnswered: number;
+    quizRight: number;
+  } | null;
 };
 
 export function SessionRecap({
@@ -88,7 +96,11 @@ export function SessionRecap({
       });
       const json = await response.json();
       if (!response.ok) throw new Error(json.error ?? "Could not save the recap");
-      toast.success("Class recap saved");
+      toast.success(
+        json.reportsSent > 0
+          ? `Recap saved. ${json.reportsSent} parent${json.reportsSent === 1 ? "" : "s"} got the lesson report.`
+          : "Class recap saved"
+      );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save the recap");
     } finally {
@@ -152,6 +164,11 @@ export function SessionRecap({
             <Button className="mt-3 rounded-xl" disabled={saving} onClick={save}>
               {saving ? "Saving…" : "Save recap"}
             </Button>
+            <p className="mt-2 text-xs text-slate-500">
+              After the class ends, parents who registered their child get a lesson report by email with
+              these notes, attendance, stars, quiz results and homework. It goes once: when you save notes,
+              or 6 hours after the class if you don&apos;t.
+            </p>
           </>
         ) : (
           <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
@@ -159,6 +176,38 @@ export function SessionRecap({
           </p>
         )}
       </section>
+
+      {session.summary ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-bold text-slate-900">Your lesson summary</h2>
+          <dl className="mt-3 grid grid-cols-3 gap-3 text-center">
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="text-xs text-slate-500">Attendance</dt>
+              <dd className="mt-1 text-sm font-semibold text-slate-900">
+                {session.summary.attended
+                  ? session.summary.minutesInClass
+                    ? `${session.summary.minutesInClass} min`
+                    : "Joined"
+                  : "Not joined"}
+              </dd>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="text-xs text-slate-500">Stars</dt>
+              <dd className="mt-1 text-sm font-semibold text-slate-900">{session.summary.stars}</dd>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3">
+              <dt className="text-xs text-slate-500">Quiz</dt>
+              <dd className="mt-1 text-sm font-semibold text-slate-900">
+                {session.summary.quizAnswered > 0
+                  ? `${session.summary.quizRight} / ${session.summary.quizAnswered}`
+                  : "—"}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      ) : null}
+
+      <HomeworkPanel sessionId={session.id} />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <div className="flex items-center justify-between gap-3">

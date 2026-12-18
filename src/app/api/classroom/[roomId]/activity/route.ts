@@ -8,6 +8,7 @@ import {
   TIMER_MAX_MS,
   viewActivity,
   type ActivityAction,
+  type ActivityState,
 } from "@/lib/class-activity";
 import { changeActivity, readActivity } from "@/lib/class-activity-store";
 import { resolveClassroomActor, type ClassroomActor } from "@/lib/classroom-connection";
@@ -82,6 +83,35 @@ async function saveStar(actor: ClassroomActor, studentId: string, count: number)
     });
   } catch (error) {
     // The table arrives with the next database update; the live count still works.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      (error.code === "P2021" || error.code === "P2022")
+    ) {
+      return;
+    }
+    throw error;
+  }
+}
+
+/** Keep each student's quiz result for the lesson report. Plain polls are not kept. */
+async function saveQuizAnswers(actor: ClassroomActor, state: ActivityState) {
+  const poll = state.poll;
+  if (!poll || poll.correct === null) return;
+  const ids = Object.keys(poll.answers).filter((id) => !id.startsWith("guest:"));
+  if (ids.length === 0) return;
+  const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true } });
+  try {
+    await prisma.classQuizAnswer.createMany({
+      data: users.map((user) => ({
+        tutoringSessionId: actor.session.id,
+        pollId: poll.id,
+        question: poll.question.slice(0, 300),
+        studentId: user.id,
+        correct: poll.answers[user.id]?.choice === poll.correct,
+      })),
+      skipDuplicates: true,
+    });
+  } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       (error.code === "P2021" || error.code === "P2022")
@@ -221,6 +251,11 @@ export async function POST(
       const count = result.state.stars[action.identity]?.count ?? 0;
       const before = result.previous.stars[action.identity]?.count ?? 0;
       if (count !== before) await saveStar(actor, action.identity, count);
+    }
+    if (action.type === "poll-reveal" || action.type === "poll-end") {
+      await saveQuizAnswers(actor, result.previous).catch((error: unknown) => {
+        console.error("[activity] could not save quiz answers", error);
+      });
     }
     await publishActivityRefresh(roomId);
     return respond(result, actor);

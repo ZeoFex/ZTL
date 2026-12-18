@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { getPlatformSettings } from "@/lib/platform-settings";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
+import { sendParentWelcomeEmail } from "@/lib/email/lesson-report";
 import { sendWelcomeEmail } from "@/lib/email/welcome";
 import { studentRegistrationSchema } from "@/lib/validations/registration";
 import { buildDisplayName, parseDateOfBirth } from "@/lib/user-name";
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
       );
     }
 
+    const byParent = data.registeredByParent === true;
+    const parentEmail = byParent ? data.parentEmail?.trim().toLowerCase() || null : null;
     const passwordHash = await hashPassword(data.password);
     const displayName = buildDisplayName(data);
 
@@ -56,6 +59,10 @@ export async function POST(request: Request) {
               data.schoolType === "HOME_SCHOOL"
                 ? null
                 : data.schoolRegionState ?? null,
+            registeredByParent: byParent,
+            parentName: byParent ? data.parentName?.trim() || null : null,
+            parentEmail: byParent ? parentEmail : null,
+            parentPhone: byParent ? data.parentPhone?.trim() || null : null,
           },
         },
       },
@@ -65,6 +72,17 @@ export async function POST(request: Request) {
       await sendWelcomeEmail({ to: email, name: displayName, role: "STUDENT" });
     } catch (emailError) {
       console.error("Student welcome email failed:", emailError);
+    }
+    if (byParent && parentEmail && parentEmail !== email) {
+      try {
+        await sendParentWelcomeEmail({
+          to: parentEmail,
+          parentName: data.parentName?.trim() || "Parent",
+          childName: displayName,
+        });
+      } catch (emailError) {
+        console.error("Parent welcome email failed:", emailError);
+      }
     }
 
     return NextResponse.json({ success: true }, { status: 201 });
