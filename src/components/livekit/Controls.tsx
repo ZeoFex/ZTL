@@ -19,6 +19,7 @@ import {
   MonitorOff,
   PenLine,
   PhoneOff,
+  Sparkles,
   Square,
   Users,
   Video,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { ClassToolsDialog, RaiseHandButton } from "@/components/livekit/class-activity";
 import { useFloor } from "@/components/livekit/floor-control";
 import { ReportDialog } from "@/components/livekit/ReportDialog";
 import { Button } from "@/components/ui/button";
@@ -117,6 +119,7 @@ export function Controls({
   const [screenShareBusy, setScreenShareBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [micLocked, setMicLocked] = useState(false);
   const [reportOpener, setReportOpener] = useState<(() => void) | null>(null);
   const isPhone = useMediaQuery("(max-width: 767px)");
@@ -344,6 +347,18 @@ export function Controls({
     });
   }
 
+  if (role === "tutor") {
+    moreItems.push({
+      key: "tools",
+      label: "Class tools",
+      icon: <Sparkles className="h-5 w-5" />,
+      onClick: () => {
+        closeMore();
+        setToolsOpen(true);
+      },
+    });
+  }
+
   moreItems.push({
     key: "people",
     label: "People",
@@ -550,6 +565,21 @@ export function Controls({
         </Button>
       )}
 
+      {role === "student" && <RaiseHandButton className="w-10 px-0 sm:w-auto sm:px-3" />}
+
+      {role === "tutor" && (
+        <Button
+          type="button"
+          variant={toolsOpen ? "default" : "secondary"}
+          className="hidden h-11 shrink-0 rounded-full px-3 sm:h-12 md:inline-flex"
+          onClick={() => setToolsOpen(true)}
+          aria-label="Class tools: poll, timer, pick a student, buzzer"
+        >
+          <Sparkles className="h-5 w-5" />
+          <span className="ml-2 text-sm">Tools</span>
+        </Button>
+      )}
+
       <Button
         type="button"
         size="icon"
@@ -648,6 +678,7 @@ export function Controls({
         </>
       )}
     </div>
+    {role === "tutor" && <ClassToolsDialog open={toolsOpen} onOpenChange={setToolsOpen} />}
     <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}>
       <DialogContent className="max-w-sm">
         <DialogHeader>

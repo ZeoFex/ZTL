@@ -2,6 +2,7 @@ import type { Role, TutoringSession, TutoringSessionStatus, User } from "@/gener
 import { closeExpiredSessions } from "@/lib/expire-sessions";
 import { getPlatformSettings } from "@/lib/platform-settings";
 import { prisma } from "@/lib/prisma";
+import { clearActivity } from "@/lib/class-activity-store";
 import { clearFloor } from "@/lib/classroom-floor-store";
 import { clearWhiteboard } from "@/lib/whiteboard-store";
 
@@ -191,4 +192,5 @@ export async function markSessionCompleted(roomId: string) {
   });
   await clearWhiteboard(roomId);
   await clearFloor(roomId);
+  await clearActivity(roomId);
 }

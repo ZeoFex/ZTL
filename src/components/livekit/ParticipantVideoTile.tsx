@@ -9,6 +9,7 @@ import {
 import { Mic, MicOff } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { TileActivityBadges, useSpotlightIdentity } from "@/components/livekit/class-activity";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import {
@@ -38,6 +39,7 @@ export function ParticipantVideoTile({
   const canModerate = host && !trackRef.participant.isLocal && role !== "tutor";
   const micOn = trackRef.participant.isMicrophoneEnabled;
   const [pending, setPending] = useState(false);
+  const spotlighted = useSpotlightIdentity() === trackRef.participant.identity;
 
   const moderateMic = async () => {
     setPending(true);
@@ -75,12 +77,19 @@ export function ParticipantVideoTile({
           "aspect-video w-full rounded-2xl border border-border bg-muted shadow-sm",
         isFill &&
           "h-full min-h-0 w-full rounded-2xl border border-white/10 bg-slate-900 shadow-md",
+        spotlighted && "ring-4 ring-primary ring-offset-2 ring-offset-background",
         className
       )}
     >
       <ParticipantTile
         trackRef={trackRef}
         className="lk-participant-tile h-full w-full [&_.lk-participant-placeholder]:bg-slate-800 [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
+      />
+      <TileActivityBadges
+        identity={trackRef.participant.identity}
+        name={name}
+        isTutorTile={role === "tutor"}
+        compact={isFilmstrip || isDock}
       />
       <div
         className={cn(

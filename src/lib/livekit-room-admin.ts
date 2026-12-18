@@ -1,4 +1,5 @@
 import { DataPacket_Kind, RoomServiceClient, TrackSource, type ParticipantInfo } from "livekit-server-sdk";
+import { ACTIVITY_TOPIC } from "@/lib/class-activity";
 import { FLOOR_TOPIC } from "@/lib/classroom-floor";
 import { getLiveKitServerUrl, isLiveKitConfigured } from "@/lib/livekit";
 import { studentPublishSources } from "@/lib/livekit-publish";
@@ -141,6 +142,20 @@ export async function closeLiveKitRoom(room: string) {
     await getRoomService().deleteRoom(room);
   } catch {
     /* The room is already closed. */
+  }
+}
+
+export async function publishActivityRefresh(room: string) {
+  if (!isLiveKitConfigured()) return;
+  try {
+    await getRoomService().sendData(
+      room,
+      new TextEncoder().encode(JSON.stringify({ type: "refresh" })),
+      DataPacket_Kind.RELIABLE,
+      { topic: ACTIVITY_TOPIC }
+    );
+  } catch {
+    /* The room may not be open yet. Clients also refresh on a timer. */
   }
 }
 

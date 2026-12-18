@@ -3,6 +3,7 @@
 import { useTracks, type TrackReferenceOrPlaceholder } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import { useMemo } from "react";
+import { useSpotlightIdentity } from "@/components/livekit/class-activity";
 import { ParticipantVideoTile } from "@/components/livekit/ParticipantVideoTile";
 import { ScreenShareStage } from "@/components/livekit/ScreenShareStage";
 import { useClassroomLayout } from "@/components/livekit/classroom-layout-context";
@@ -10,10 +11,14 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { parseParticipantRole } from "@/lib/classroom-participant";
 import { cn } from "@/lib/utils";
 
-function sortCameraTracks<T extends { participant: { metadata?: string; sid: string } }>(
-  tracks: T[]
-): T[] {
+function sortCameraTracks<
+  T extends { participant: { metadata?: string; sid: string; identity: string } },
+>(tracks: T[], spotlight: string | null = null): T[] {
   return [...tracks].sort((a, b) => {
+    if (spotlight) {
+      if (a.participant.identity === spotlight && b.participant.identity !== spotlight) return -1;
+      if (b.participant.identity === spotlight && a.participant.identity !== spotlight) return 1;
+    }
     const roleA = parseParticipantRole(a.participant.metadata);
     const roleB = parseParticipantRole(b.participant.metadata);
     if (roleA === "tutor" && roleB !== "tutor") return -1;
@@ -142,9 +147,10 @@ export function ParticipantGrid({
     { onlySubscribed: false }
   );
 
+  const spotlight = useSpotlightIdentity();
   const sortedCameras = useMemo(
-    () => sortCameraTracks(cameraTracks),
-    [cameraTracks]
+    () => sortCameraTracks(cameraTracks, spotlight),
+    [cameraTracks, spotlight]
   );
 
   const count = sortedCameras.length;
@@ -214,6 +220,9 @@ export function ParticipantGrid({
             key={`${trackRef.participant.sid}-camera`}
             trackRef={trackRef}
             variant="grid"
+            className={cn(
+              count >= 2 && trackRef.participant.identity === spotlight && "sm:col-span-2"
+            )}
           />
         ))}
       </div>
