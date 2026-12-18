@@ -38,7 +38,7 @@ function BookSessionContent() {
   const [startNow, setStartNow] = useState(false);
   const [bookingSubject, setBookingSubject] = useState("");
   const [openSlots, setOpenSlots] = useState<
-    { label: string; scheduledAt: string; full: boolean; seatsTaken: number; seatLimit: number }[]
+    { label: string; scheduledAt: string; full: boolean; seatsTaken: number; seatLimit: number; oneOnOne?: boolean }[]
   >([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [hoursPublished, setHoursPublished] = useState(true);
@@ -301,7 +301,13 @@ function BookSessionContent() {
                       size="sm"
                       onClick={() => setChosenSlot(slot.scheduledAt)}
                     >
-                      {slot.full ? `${slot.label} · Full` : slot.label}
+                      {slot.full
+                        ? `${slot.label} · ${slot.oneOnOne ? "Booked" : "Full"}`
+                        : `${slot.label} · ${
+                            slot.oneOnOne
+                              ? "1-on-1"
+                              : `Group ${Math.max(0, slot.seatLimit - slot.seatsTaken)} left`
+                          }`}
                     </Button>
                   ))}
                 </div>

@@ -22,7 +22,7 @@ export const DEFAULT_SEAT_LIMIT = 50;
 export const SESSION_MINUTES = 60;
 export const REMINDER_LEAD_MS = 30 * 60 * 1000;
 
-export type OpenSlot = { dayOfWeek: number; minutes: number };
+export type OpenSlot = { dayOfWeek: number; minutes: number; seats?: number };
 
 export function isKnownTimeZone(timeZone: string) {
   try {
@@ -107,6 +107,24 @@ export function slotIsOpen(instant: Date, tutorTimeZone: string, open: OpenSlot[
   const slot = zonedSlot(instant, tutorTimeZone);
   const hourStart = Math.floor(slot.minutes / 60) * 60;
   return open.some((row) => row.dayOfWeek === slot.dayOfWeek && row.minutes === hourStart);
+}
+
+/**
+ * How many students can book this open hour together (1 = a private 1-on-1
+ * hour), capped by the tutor's class size. Null when the hour is not open.
+ */
+export function slotSeats(instant: Date, tutorTimeZone: string, open: OpenSlot[], classSize: number) {
+  const slot = zonedSlot(instant, tutorTimeZone);
+  const hourStart = Math.floor(slot.minutes / 60) * 60;
+  const row = open.find((item) => item.dayOfWeek === slot.dayOfWeek && item.minutes === hourStart);
+  if (!row) return null;
+  return clampSeats(row.seats ?? 1, classSize);
+}
+
+export function clampSeats(seats: number, classSize: number) {
+  const cap = Math.max(1, Math.floor(classSize));
+  if (!Number.isFinite(seats) || seats < 1) return 1;
+  return Math.min(Math.floor(seats), cap);
 }
 
 export function listOpenSlotsForDate(params: {

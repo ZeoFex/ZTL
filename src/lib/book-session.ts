@@ -1,10 +1,10 @@
 import { randomBytes } from "crypto";
 import { getAppBaseUrl } from "@/lib/app-url";
 import { isSeatFull } from "@/lib/availability";
+import { hourSeatLimit } from "@/lib/booking-hours";
 import { buildSessionIcs } from "@/lib/calendar-ics";
 import { sendBookingNotificationEmails } from "@/lib/email/booking";
 import { getOrCreateConversation } from "@/lib/messaging";
-import { tutorParticipantLimit } from "@/lib/participant-limit";
 import { displayUserName } from "@/lib/portal-data";
 import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/report-error";
@@ -83,8 +83,9 @@ async function emailBooking(params: {
 }
 
 /**
- * Book a student into a tutor's open hour. Students booking the same hour share
- * one class, up to the tutor's seat limit. Open hours are checked by the caller.
+ * Book a student into a tutor's open hour. The tutor sets each hour as 1-on-1
+ * (one student, then it closes) or group (students share one class up to the
+ * hour's seats). Open hours are checked by the caller.
  */
 export async function bookOpenSlot(params: {
   student: Person;
@@ -152,7 +153,7 @@ export async function bookOpenSlot(params: {
       scheduledAt,
       status: "SCHEDULED",
       shareable: false,
-      seatLimit: await tutorParticipantLimit(tutor.id),
+      seatLimit: await hourSeatLimit(tutor.id, scheduledAt),
     },
   });
 
@@ -248,7 +249,8 @@ export async function bookRequestedTime(params: {
       scheduledAt: timeRequest.proposedAt,
       status: "SCHEDULED",
       shareable: false,
-      seatLimit: await tutorParticipantLimit(tutor.id),
+      // A requested time is always a private 1-on-1 lesson.
+      seatLimit: 1,
     },
   });
   await prisma.sessionTimeRequest.update({

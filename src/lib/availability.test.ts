@@ -9,6 +9,7 @@ import {
   nextOpenHourLabel,
   seatsTaken,
   slotIsOpen,
+  slotSeats,
   zonedSlot,
 } from "./availability";
 
@@ -75,4 +76,20 @@ test("a reminder is due only inside the half hour before class", () => {
     isDueForReminder(start, new Date("2026-11-16T09:31:00.000Z"), new Date("2026-11-16T09:40:00.000Z")),
     false
   );
+});
+
+test("slotSeats: 1-on-1 by default, group seats capped by class size", () => {
+  const open = [
+    { dayOfWeek: 1, minutes: 9 * 60 },
+    { dayOfWeek: 1, minutes: 10 * 60, seats: 8 },
+    { dayOfWeek: 1, minutes: 11 * 60, seats: 80 },
+  ];
+  // Monday 2026-12-14 in UTC
+  assert.equal(slotSeats(new Date("2026-12-14T09:00:00Z"), "UTC", open, 50), 1);
+  assert.equal(slotSeats(new Date("2026-12-14T10:00:00Z"), "UTC", open, 50), 8);
+  assert.equal(slotSeats(new Date("2026-12-14T11:00:00Z"), "UTC", open, 50), 50);
+  assert.equal(slotSeats(new Date("2026-12-14T12:00:00Z"), "UTC", open, 50), null);
+  // 1 seat: the first booking fills a 1-on-1 hour
+  assert.equal(isSeatFull(0, 1), true);
+  assert.equal(isSeatFull(0, 8), false);
 });
