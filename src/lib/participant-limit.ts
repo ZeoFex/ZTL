@@ -18,8 +18,14 @@ export async function applyTutorParticipantLimit(tutorId: string, limit: number)
     where: { userId: tutorId },
     data: { participantLimit: limit },
   });
+  // Meetings follow the class size. Booked hours keep the size the tutor gave
+  // them (a 1-on-1 hour stays 1-on-1), only capped by the new class size.
   await prisma.tutoringSession.updateMany({
-    where: { tutorId, status: { in: ["SCHEDULED", "ACTIVE"] } },
+    where: { tutorId, status: { in: ["SCHEDULED", "ACTIVE"] }, shareable: true },
+    data: { seatLimit: limit },
+  });
+  await prisma.tutoringSession.updateMany({
+    where: { tutorId, status: { in: ["SCHEDULED", "ACTIVE"] }, shareable: false, seatLimit: { gt: limit } },
     data: { seatLimit: limit },
   });
 }

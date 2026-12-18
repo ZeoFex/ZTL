@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { isKnownTimeZone } from "@/lib/availability";
-import { assertHourIsOpen } from "@/lib/booking-hours";
+import { assertHourIsOpen, openHourIsFull } from "@/lib/booking-hours";
 import { bookOpenSlot } from "@/lib/book-session";
 import { tutorTeachesSubject } from "@/lib/lectures";
 import { tutorCharges } from "@/lib/payments/fees";
@@ -93,6 +93,20 @@ export async function POST(request: Request) {
     });
     if ("error" in openHour) {
       return NextResponse.json({ error: openHour.error }, { status: openHour.status });
+    }
+
+    if (
+      await openHourIsFull({
+        tutorId: tutor.id,
+        studentId: session.user.id,
+        scheduledAt,
+        startNow: data.startNow,
+      })
+    ) {
+      return NextResponse.json(
+        { error: "This hour is already booked. Choose another time." },
+        { status: 409 }
+      );
     }
 
     const subject = data.subject?.trim();

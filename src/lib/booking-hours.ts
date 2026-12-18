@@ -4,6 +4,7 @@ import {
   isValidSlotMinute,
   listOpenSlotsForDate,
   slotIsOpen,
+  slotSeats,
   type OpenSlot,
 } from "@/lib/availability";
 import { tutorParticipantLimit } from "@/lib/participant-limit";
@@ -23,7 +24,7 @@ export async function loadTutorHours(tutorId: string) {
   return {
     tutor,
     timeZone: tutor?.timeZone && isKnownTimeZone(tutor.timeZone) ? tutor.timeZone : "UTC",
-    slots: rows.map((row) => ({ dayOfWeek: row.dayOfWeek, minutes: row.minutes })),
+    slots: rows.map((row) => ({ dayOfWeek: row.dayOfWeek, minutes: row.minutes, seats: row.seats ?? 1 })),
   };
 }
 
@@ -73,12 +74,15 @@ export async function openSlotsForStudent(params: {
   const slots = listed.map((slot) => {
     const booking = bookings.find((row) => row.scheduledAt.toISOString() === slot.scheduledAt);
     const participantCount = booking?._count.participants ?? 0;
-    const seatLimit = booking?.seatLimit ?? tutorLimit;
+    const hourSeats =
+      slotSeats(new Date(slot.scheduledAt), hours.timeZone, hours.slots, tutorLimit) ?? 1;
+    const seatLimit = booking?.seatLimit ?? hourSeats;
     const full = booking ? isSeatFull(participantCount, seatLimit) : false;
     return {
       ...slot,
       seatsTaken: booking ? participantCount + 1 : 0,
       seatLimit,
+      oneOnOne: seatLimit <= 1,
       full,
     };
   });
@@ -112,6 +116,46 @@ export async function assertHourIsOpen(params: {
   return { hours, instant };
 }
 
+/** Seats for a class booked into this open hour: 1 for a 1-on-1 hour. */
+export async function hourSeatLimit(tutorId: string, instant: Date) {
+  const [hours, classSize] = await Promise.all([
+    loadTutorHours(tutorId),
+    tutorParticipantLimit(tutorId),
+  ]);
+  return slotSeats(instant, hours.timeZone, hours.slots, classSize) ?? 1;
+}
+
+/**
+ * Is this open hour already taken? A 1-on-1 hour is taken once one student
+ * books it; a group hour once its seats are full. Checked before payment.
+ */
+export async function openHourIsFull(params: {
+  tutorId: string;
+  studentId: string;
+  scheduledAt: Date;
+  startNow?: boolean;
+}) {
+  if (params.startNow) return false;
+  const booked = await prisma.tutoringSession.findFirst({
+    where: {
+      tutorId: params.tutorId,
+      shareable: false,
+      status: { in: ["SCHEDULED", "ACTIVE"] },
+      scheduledAt: params.scheduledAt,
+    },
+    select: {
+      studentId: true,
+      seatLimit: true,
+      participants: { select: { studentId: true } },
+    },
+  });
+  if (!booked) return false;
+  const alreadyIn =
+    booked.studentId === params.studentId ||
+    booked.participants.some((row) => row.studentId === params.studentId);
+  return !alreadyIn && isSeatFull(booked.participants.length, booked.seatLimit);
+}
+
 export function normalizeAvailabilitySlots(slots: OpenSlot[]) {
   const seen = new Set<string>();
   const next: OpenSlot[] = [];
@@ -120,10 +164,12 @@ export function normalizeAvailabilitySlots(slots: OpenSlot[]) {
       return null;
     }
     if (!isValidSlotMinute(slot.minutes)) return null;
+    const seats = slot.seats ?? 1;
+    if (!Number.isInteger(seats) || seats < 1) return null;
     const key = `${slot.dayOfWeek}:${slot.minutes}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    next.push({ dayOfWeek: slot.dayOfWeek, minutes: slot.minutes });
+    next.push({ dayOfWeek: slot.dayOfWeek, minutes: slot.minutes, seats });
   }
   return next;
 }

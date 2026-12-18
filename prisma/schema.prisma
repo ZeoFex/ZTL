@@ -154,6 +154,8 @@ model TutorAvailabilitySlot {
   tutor     User     @relation(fields: [tutorId], references: [id], onDelete: Cascade)
   dayOfWeek Int
   minutes   Int
+  /// Students who can book this hour together. 1 = a private 1-on-1 hour.
+  seats     Int      @default(1)
   createdAt DateTime @default(now())
 
   @@unique([tutorId, dayOfWeek, minutes])

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
-import { isKnownTimeZone } from "@/lib/availability";
+import { clampSeats, isKnownTimeZone } from "@/lib/availability";
 import { loadTutorHours, normalizeAvailabilitySlots } from "@/lib/booking-hours";
+import { tutorParticipantLimit } from "@/lib/participant-limit";
 import { prisma } from "@/lib/prisma";
 
 const saveSchema = z.object({
@@ -11,6 +12,7 @@ const saveSchema = z.object({
     z.object({
       dayOfWeek: z.number().int(),
       minutes: z.number().int(),
+      seats: z.number().int().min(1).max(500).optional(),
     })
   ),
 });
@@ -26,6 +28,7 @@ export async function GET() {
     return NextResponse.json({
       timeZone: hours.tutor?.timeZone ?? null,
       slots: hours.slots,
+      classSize: await tutorParticipantLimit(session.user.id),
     });
   } catch (error) {
     console.error("Load availability error:", error);
@@ -49,6 +52,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Choose whole hours only" }, { status: 400 });
     }
 
+    const classSize = await tutorParticipantLimit(session.user.id);
     await prisma.user.update({
       where: { id: session.user.id },
       data: { timeZone: data.timeZone },
@@ -60,6 +64,7 @@ export async function PUT(request: Request) {
           tutorId: session.user.id,
           dayOfWeek: slot.dayOfWeek,
           minutes: slot.minutes,
+          seats: clampSeats(slot.seats ?? 1, classSize),
         })),
       });
     }
