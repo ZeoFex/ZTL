@@ -4,6 +4,7 @@ import { getPlatformSettings } from "@/lib/platform-settings";
 import { prisma } from "@/lib/prisma";
 import { clearActivity } from "@/lib/class-activity-store";
 import { clearFloor } from "@/lib/classroom-floor-store";
+import { isGroupMember } from "@/lib/study-groups";
 import { clearWhiteboard } from "@/lib/whiteboard-store";
 
 export type ClassroomParticipantRole = "student" | "tutor";
@@ -127,15 +128,29 @@ export async function verifyClassroomAccess(
   }
 
   let participantRole: ClassroomParticipantRole | undefined;
+  const groupMember =
+    session.studyGroupId && userId !== session.tutorId
+      ? await isGroupMember(session.studyGroupId, userId)
+      : false;
 
-  if (userId === session.tutorId) {
+  if (session.peerHosted) {
+    // A study group's own session: the member who started it hosts, other members join.
+    if (userId === session.tutorId) {
+      participantRole = "tutor";
+    } else if (groupMember) {
+      participantRole = "student";
+    } else {
+      return { allowed: false, status: 403, error: "Only members of this study group can join" };
+    }
+  } else if (userId === session.tutorId) {
     if (userRole !== "TUTOR" && userRole !== "ADMIN") {
       return { allowed: false, status: 403, error: "Only the assigned tutor can join as host" };
     }
     participantRole = "tutor";
   } else if (
     userId === session.studentId ||
-    session.participants.some((participant) => participant.studentId === userId)
+    session.participants.some((participant) => participant.studentId === userId) ||
+    groupMember
   ) {
     if (userRole !== "STUDENT" && userRole !== "ADMIN") {
       return { allowed: false, status: 403, error: "Only an invited student can join this session" };

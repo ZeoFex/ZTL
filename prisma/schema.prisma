@@ -92,12 +92,16 @@ model User {
   recordingDownloadRequests  RecordingDownloadRequest[] @relation("RecordingDownloadRequester")
   recordingDownloadsReviewed RecordingDownloadRequest[] @relation("RecordingDownloadReviewer")
 
-  reviewsWritten  SessionReview[]           @relation("ReviewAuthor")
-  reviewsReceived SessionReview[]           @relation("ReviewTutor")
-  limitRequests   ParticipantLimitRequest[]
-  attendanceRows  SessionAttendance[]       @relation("AttendanceUser")
-  reportsFiled    SessionReport[]           @relation("ReportAuthor")
-  starsEarned     ClassStar[]               @relation("StarsEarned")
+  reviewsWritten    SessionReview[]           @relation("ReviewAuthor")
+  reviewsReceived   SessionReview[]           @relation("ReviewTutor")
+  limitRequests     ParticipantLimitRequest[]
+  attendanceRows    SessionAttendance[]       @relation("AttendanceUser")
+  reportsFiled      SessionReport[]           @relation("ReportAuthor")
+  starsEarned       ClassStar[]               @relation("StarsEarned")
+  studyGroupOwned   StudyGroup?               @relation("StudyGroupOwner")
+  studyGroupMembers StudyGroupMember[]        @relation("StudyGroupMember")
+  groupInvitesSent  StudyGroupTutorInvite[]   @relation("GroupInviteSender")
+  groupInvitesGot   StudyGroupTutorInvite[]   @relation("GroupInviteTutor")
 }
 
 enum TutoringSessionStatus {
@@ -119,6 +123,11 @@ model TutoringSession {
   shareable      Boolean               @default(false)
   status         TutoringSessionStatus @default(SCHEDULED)
   seatLimit      Int                   @default(50)
+  /// Set when the class belongs to a study group (a peer study session or a tutor the group invited).
+  studyGroupId   String?
+  studyGroup     StudyGroup?           @relation(fields: [studyGroupId], references: [id], onDelete: SetNull)
+  /// A study session the group runs without a tutor. tutorId is the member who started it.
+  peerHosted     Boolean               @default(false)
   recap          String?               @db.Text
   reminderSentAt DateTime?
   scheduledAt    DateTime
@@ -139,6 +148,7 @@ model TutoringSession {
   @@index([studentId])
   @@index([tutorId])
   @@index([status])
+  @@index([studyGroupId])
 }
 
 model TutorAvailabilitySlot {
@@ -586,6 +596,58 @@ model ClassStar {
 
   @@unique([tutoringSessionId, studentId])
   @@index([studentId])
+}
+
+/// Students study together. Each student can own one group and join many.
+/// People join with the group's private code.
+model StudyGroup {
+  id          String                  @id @default(cuid())
+  name        String
+  subject     String?
+  description String?                 @db.Text
+  code        String                  @unique
+  ownerId     String                  @unique
+  owner       User                    @relation("StudyGroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  members     StudyGroupMember[]
+  invites     StudyGroupTutorInvite[]
+  sessions    TutoringSession[]
+}
+
+model StudyGroupMember {
+  id       String     @id @default(cuid())
+  groupId  String
+  group    StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User       @relation("StudyGroupMember", fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime   @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+/// A group asks a tutor to teach them. Accepting creates a class for every member.
+model StudyGroupTutorInvite {
+  id                String     @id @default(cuid())
+  groupId           String
+  group             StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  tutorId           String
+  tutor             User       @relation("GroupInviteTutor", fields: [tutorId], references: [id], onDelete: Cascade)
+  invitedById       String
+  invitedBy         User       @relation("GroupInviteSender", fields: [invitedById], references: [id], onDelete: Cascade)
+  subject           String
+  message           String?    @db.Text
+  scheduledAt       DateTime
+  durationMinutes   Int        @default(60)
+  /// PENDING, ACCEPTED, DECLINED or CANCELLED
+  status            String     @default("PENDING")
+  tutoringSessionId String?    @unique
+  createdAt         DateTime   @default(now())
+  respondedAt       DateTime?
+
+  @@index([tutorId, status])
+  @@index([groupId])
 }
 
 model ClassroomLiveState {
