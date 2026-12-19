@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
+import { classAuth } from "@/lib/classroom-pass";
 import { z } from "zod";
-import { auth } from "@/auth";
 import { verifyClassroomAccess } from "@/lib/classroom-access";
 import { changeFloor } from "@/lib/classroom-floor-store";
 import { moderateParticipant, publishFloorRefresh } from "@/lib/livekit-room-admin";
@@ -14,7 +14,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ roomId: string }> }
 ) {
-  const session = await auth();
+  const session = await classAuth(request, (await params).roomId);
   if (!session?.user?.id || !session.user.role) {
     return NextResponse.json({ error: "Only the host can do that" }, { status: 401 });
   }

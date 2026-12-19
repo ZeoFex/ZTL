@@ -65,7 +65,22 @@ export type ActivityState = {
   boardTheme: string | null;
   /** The last celebration (confetti) the tutor sent. */
   celebrate: { id: string; at: number } | null;
+  /** A file the tutor is showing to the class, and the page everyone is on. */
+  present: ActivityPresent | null;
 };
+
+export type PresentKind = "pdf" | "image";
+
+export type ActivityPresent = {
+  materialId: string;
+  name: string;
+  kind: PresentKind;
+  page: number;
+  pages: number | null;
+  at: number;
+};
+
+export const PRESENT_MAX_PAGES = 2000;
 
 export type ActivityAction =
   | ({ type: "hand-raise" } & RaisedHand)
@@ -97,6 +112,10 @@ export type ActivityAction =
   | { type: "buzzer-clear" }
   | ({ type: "star"; delta: 1 | -1 } & ActivityPerson)
   | { type: "board-theme"; theme: string | null }
+  | { type: "present-open"; materialId: string; name: string; kind: PresentKind; at: number }
+  | { type: "present-page"; page: number }
+  | { type: "present-pages"; materialId: string; pages: number }
+  | { type: "present-close" }
   | { type: "celebrate"; id: string; at: number };
 
 export function emptyActivity(): ActivityState {
@@ -110,6 +129,7 @@ export function emptyActivity(): ActivityState {
     stars: {},
     boardTheme: null,
     celebrate: null,
+    present: null,
   };
 }
 
@@ -271,6 +291,31 @@ export function reduceActivity(state: ActivityState, action: ActivityAction): Ac
       return state.buzzer ? { ...state, buzzer: null } : state;
     case "board-theme":
       return { ...state, boardTheme: action.theme };
+    case "present-open":
+      return {
+        ...state,
+        present: {
+          materialId: action.materialId,
+          name: cleanText(action.name, 160) || "File",
+          kind: action.kind,
+          page: 1,
+          pages: action.kind === "image" ? 1 : null,
+          at: action.at,
+        },
+      };
+    case "present-page": {
+      if (!state.present) return state;
+      const max = state.present.pages ?? PRESENT_MAX_PAGES;
+      const page = Math.min(Math.max(1, Math.floor(action.page)), max);
+      return { ...state, present: { ...state.present, page } };
+    }
+    case "present-pages": {
+      if (!state.present || state.present.materialId !== action.materialId) return state;
+      const pages = Math.min(Math.max(1, Math.floor(action.pages)), PRESENT_MAX_PAGES);
+      return { ...state, present: { ...state.present, pages, page: Math.min(state.present.page, pages) } };
+    }
+    case "present-close":
+      return { ...state, present: null };
     case "celebrate":
       return { ...state, celebrate: { id: action.id, at: action.at } };
     case "star": {
@@ -309,6 +354,10 @@ export function normalizeActivity(value: unknown): ActivityState {
     celebrate:
       raw.celebrate && typeof raw.celebrate.id === "string" && typeof raw.celebrate.at === "number"
         ? raw.celebrate
+        : null,
+    present:
+      raw.present && typeof raw.present.materialId === "string" && typeof raw.present.page === "number"
+        ? raw.present
         : null,
   };
 }
@@ -376,5 +425,6 @@ export function viewActivity(
     stars: state.stars,
     boardTheme: state.boardTheme,
     celebrate: state.celebrate,
+    present: state.present,
   };
 }

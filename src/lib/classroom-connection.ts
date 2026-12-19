@@ -1,10 +1,10 @@
-import { auth } from "@/auth";
 import {
   participantDisplayName,
   verifyClassroomAccess,
   type ClassroomAccessResult,
 } from "@/lib/classroom-access";
 import type { ClassroomRole } from "@/lib/livekit";
+import { classAuth } from "@/lib/classroom-pass";
 import { readMeetingGuest } from "@/lib/meeting-guest";
 import { prisma } from "@/lib/prisma";
 
@@ -34,7 +34,7 @@ export async function resolveClassroomActor(
   roomId: string,
   request: Request
 ): Promise<{ actor: ClassroomActor } | { error: string; status: number; code?: string }> {
-  const authSession = await auth();
+  const authSession = await classAuth(request, roomId);
   const tutoring = await prisma.tutoringSession.findUnique({
     where: { roomId },
     include: sessionInclude,

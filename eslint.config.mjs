@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Prisma client output — not hand-written source
     "src/generated/**",
+    // PDF reader worker, copied from pdfjs-dist at install/build time
+    "public/pdf.worker.min.mjs",
   ]),
   {
     rules: {

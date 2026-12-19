@@ -26,6 +26,7 @@ import {
   Square,
   Trash2,
   Undo2,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -1020,6 +1021,26 @@ export function Whiteboard({
           {canManageBoard && (
             <Button type="button" size="icon" variant="outline" className="h-8 w-8" onClick={clear} aria-label="Clear this page">
               <Trash2 className="h-4 w-4" />
+            </Button>
+          )}
+          {canManageBoard && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1 rounded-full px-2.5"
+              disabled={floor.busy}
+              onClick={() => {
+                setLarge(false);
+                void floor.setBoardOpen(false).catch((error: unknown) => {
+                  toast.error(error instanceof Error ? error.message : "Could not close the whiteboard");
+                });
+              }}
+              aria-label="Close the whiteboard for everyone"
+              title="Close the whiteboard (your writing stays for later)"
+            >
+              <X className="h-4 w-4" />
+              Close
             </Button>
           )}
         </div>

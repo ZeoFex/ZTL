@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
+import { classAuth } from "@/lib/classroom-pass";
 import { z } from "zod";
-import { auth } from "@/auth";
 import { verifyClassroomAccess } from "@/lib/classroom-access";
 import { isLiveKitConfigured } from "@/lib/livekit";
 import { startServerRecording, stopServerRecording } from "@/lib/server-recording";
@@ -14,7 +14,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ roomId: string }> }
 ) {
-  const session = await auth();
+  const session = await classAuth(request, (await params).roomId);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

@@ -19,7 +19,8 @@ import { ParticipantGrid } from "@/components/livekit/ParticipantGrid";
 import { ScreenShareStage } from "@/components/livekit/ScreenShareStage";
 import { Whiteboard } from "@/components/livekit/Whiteboard";
 import { ClassroomLayoutProvider, useClassroomLayout } from "@/components/livekit/classroom-layout-context";
-import { ActivityOverlay, ActivityProvider } from "@/components/livekit/class-activity";
+import { ActivityOverlay, ActivityProvider, useActivity } from "@/components/livekit/class-activity";
+import { PresentPicker, PresentStage } from "@/components/livekit/present";
 import { FloorProvider, FloorRequestBanner, useFloor } from "@/components/livekit/floor-control";
 import { SessionHeader } from "@/components/livekit/SessionHeader";
 import { WaitingRoom } from "@/components/livekit/WaitingRoom";
@@ -436,6 +437,9 @@ function ClassroomRoomInner({
   const [showChat, setShowChat] = useState(true);
   const [showParticipants, setShowParticipants] = useState(false);
   const floor = useFloor();
+  const activity = useActivity();
+  const present = activity.view.present;
+  const [presentPickerOpen, setPresentPickerOpen] = useState(false);
   const [ended, setEnded] = useState(false);
   const saveWhiteboardRef = useRef<(() => Promise<void>) | null>(null);
   const bindWhiteboardSave = useCallback((save: (() => Promise<void>) | null) => {
@@ -604,14 +608,27 @@ function ClassroomRoomInner({
   }
 
   const showSidePanel = showParticipants || showChat;
-  const whiteboardVisible = floor.boardOpen;
+  // A presented file takes the stage; opening the board stops presenting, and
+  // presenting closes the board, so the tutor only ever has one of them up.
+  const presenting = present !== null;
+  const whiteboardVisible = floor.boardOpen && !presenting;
 
   const toggleWhiteboard = () => {
-    const next = !floor.boardOpen;
+    const next = !whiteboardVisible;
     if (next) setScreenExpanded(false);
+    if (next && presenting) {
+      void activity.act({ action: "present-close" }).catch(() => undefined);
+    }
     void floor.setBoardOpen(next).catch((error: unknown) => {
       toast.error(error instanceof Error ? error.message : "Could not share the whiteboard");
     });
+  };
+
+  const onPresented = () => {
+    setScreenExpanded(false);
+    if (floor.boardOpen) {
+      void floor.setBoardOpen(false).catch(() => undefined);
+    }
   };
 
   return (
@@ -633,6 +650,14 @@ function ClassroomRoomInner({
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           {showWaitingRoom ? (
             <WaitingRoom />
+          ) : present ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 md:flex-row md:p-3">
+                <PresentStage key={present.materialId} roomId={session.roomId} present={present} />
+                {isScreenSharing && <ScreenShareStage layout="side" />}
+              </div>
+              <BoardCameras />
+            </div>
           ) : whiteboardVisible ? (
             <div className="flex min-h-0 flex-1 flex-col">
               <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 md:flex-row md:p-3">
@@ -683,6 +708,14 @@ function ClassroomRoomInner({
       <RoomAudioRenderer />
       <ClassroomPlayback />
       <FloorRequestBanner />
+      {session.participantRole === "tutor" && (
+        <PresentPicker
+          roomId={session.roomId}
+          open={presentPickerOpen}
+          onOpenChange={setPresentPickerOpen}
+          onPresented={onPresented}
+        />
+      )}
       <Controls
         roomId={session.roomId}
         role={session.participantRole}
@@ -696,6 +729,12 @@ function ClassroomRoomInner({
         showWhiteboard={!showWaitingRoom && whiteboardVisible}
         onToggleWhiteboard={
           session.participantRole === "tutor" && !showWaitingRoom ? toggleWhiteboard : undefined
+        }
+        presenting={!showWaitingRoom && presenting}
+        onPresent={
+          session.participantRole === "tutor" && !showWaitingRoom
+            ? () => setPresentPickerOpen(true)
+            : undefined
         }
         containerRef={containerRef}
         canRecord={session.participantRole === "tutor"}

@@ -45,3 +45,4 @@ next-env.d.ts
 
 # user-uploaded documents
 /public/uploads
+/public/pdf.worker.min.mjs

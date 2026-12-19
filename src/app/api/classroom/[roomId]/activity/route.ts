@@ -5,6 +5,7 @@ import {
   POLL_MAX_OPTIONS,
   POLL_OPTION_MAX,
   POLL_QUESTION_MAX,
+  PRESENT_MAX_PAGES,
   TIMER_MAX_MS,
   viewActivity,
   type ActivityAction,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/class-activity";
 import { changeActivity, readActivity } from "@/lib/class-activity-store";
 import { isBoardTheme } from "@/lib/whiteboard";
+import { PRESENT_UNSUPPORTED, presentKind } from "@/lib/class-present";
 import { resolveClassroomActor, type ClassroomActor } from "@/lib/classroom-connection";
 import { publishActivityRefresh } from "@/lib/livekit-room-admin";
 import { prisma } from "@/lib/prisma";
@@ -51,6 +53,14 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("star"), person, delta: z.union([z.literal(1), z.literal(-1)]) }),
   z.object({ action: z.literal("board-theme"), theme: z.string().max(20).nullable() }),
   z.object({ action: z.literal("celebrate") }),
+  z.object({ action: z.literal("present-open"), materialId: z.string().min(1).max(64) }),
+  z.object({ action: z.literal("present-page"), page: z.number().int().min(1).max(PRESENT_MAX_PAGES) }),
+  z.object({
+    action: z.literal("present-pages"),
+    materialId: z.string().min(1).max(64),
+    pages: z.number().int().min(1).max(PRESENT_MAX_PAGES),
+  }),
+  z.object({ action: z.literal("present-close") }),
 ]);
 
 const STUDENT_ACTIONS = new Set(["hand-raise", "hand-lower", "poll-answer", "buzzer-press"]);
@@ -233,6 +243,26 @@ export async function POST(
       break;
     case "celebrate":
       action = { type: "celebrate", id: crypto.randomUUID(), at: now };
+      break;
+    case "present-open": {
+      const material = await prisma.studyMaterial.findFirst({
+        where: { id: command.materialId, tutorId: actor.session.tutorId },
+        select: { id: true, title: true, fileName: true, mimeType: true },
+      });
+      if (!material) return NextResponse.json({ error: "File not found" }, { status: 404 });
+      const kind = presentKind(material);
+      if (!kind) return NextResponse.json({ error: PRESENT_UNSUPPORTED }, { status: 400 });
+      action = { type: "present-open", materialId: material.id, name: material.title, kind, at: now };
+      break;
+    }
+    case "present-page":
+      action = { type: "present-page", page: command.page };
+      break;
+    case "present-pages":
+      action = { type: "present-pages", materialId: command.materialId, pages: command.pages };
+      break;
+    case "present-close":
+      action = { type: "present-close" };
       break;
     case "timer-set":
       action = {
