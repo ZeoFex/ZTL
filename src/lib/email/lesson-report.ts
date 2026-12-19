@@ -34,6 +34,8 @@ export type LessonSummary = {
   quizRight: number;
   notes: string | null;
   homework: Array<{ title: string; dueAt: Date }>;
+  /** Marked homework in the last 30 days: where marks were lost, most first. */
+  marksLost?: Array<{ label: string; tip: string; count: number }>;
 };
 
 export function buildLessonReportEmail(params: {
@@ -60,6 +62,12 @@ export function buildLessonReportEmail(params: {
           .join("\n")
       : "No homework set";
 
+  const marksLost = (summary.marksLost ?? []).slice(0, 5);
+  const marksLostText =
+    marksLost.length > 0
+      ? `${marksLost.map((item) => `- ${item.label}: ${item.count}`).join("\n")}\nWhat helps most: ${marksLost[0].tip}`
+      : "";
+
   const subject = `${first}'s ${summary.subject} lesson report`;
   const text = `Hello ${params.parentName},
 
@@ -74,7 +82,7 @@ ${summary.notes?.trim() || "The tutor did not add notes for this class."}
 
 Homework:
 ${homeworkText}
-
+${marksLostText ? `\nWhere marks were lost in marked homework (last 30 days):\n${marksLostText}\n` : ""}
 You get this report because you registered ${first} on ZTL. Reply to this email if anything looks wrong.
 
 Regards,
@@ -109,6 +117,15 @@ ZTL`;
             )
             .join("")}</ul>`
         : `<p style="margin:0;color:#666666">No homework set.</p>`
+    }
+    ${
+      marksLost.length > 0
+        ? `<p style="margin:18px 0 6px;font-weight:700;color:#0071E3">Where marks were lost (last 30 days)</p>
+    <table style="width:100%;border-collapse:collapse;font-size:14px;background:#F5F3EF;border-radius:8px">
+      ${marksLost.map((item) => row(item.label, `${item.count} mark${item.count === 1 ? "" : "s"}`)).join("")}
+    </table>
+    <p style="margin:8px 0 0;line-height:1.5"><strong>What helps most:</strong> ${escapeHtml(marksLost[0].tip)}</p>`
+        : ""
     }
     <p style="margin:22px 0 0;font-size:12px;color:#86868B">You get this report because you registered ${escapeHtml(first)} on ZTL. Reply to this email if anything looks wrong.</p>
   </div>

@@ -11,6 +11,7 @@ import {
 } from "@/lib/homework";
 import { sessionStudentIds } from "@/lib/lesson-report";
 import { prisma } from "@/lib/prisma";
+import { cleanEssay, cleanLosses, cleanMarkedPhotos, cleanPhotos } from "@/lib/waec-marking";
 
 export const dynamic = "force-dynamic";
 
@@ -63,10 +64,14 @@ export async function GET(
           text: submission.text,
           fileUrl: submission.fileUrl,
           fileName: submission.fileName,
+          photos: cleanPhotos(submission.photos),
           submittedAt: submission.submittedAt.toISOString(),
           late: submission.submittedAt.getTime() > item.dueAt.getTime(),
           grade: submission.grade,
           feedback: submission.feedback,
+          losses: cleanLosses(submission.lossReasons),
+          essay: cleanEssay(submission.essayScores),
+          markedPhotos: cleanMarkedPhotos(submission.markedPhotos, cleanPhotos(submission.photos).length),
           markedAt: submission.markedAt?.toISOString() ?? null,
         })),
       };

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { homeworkStatus } from "@/lib/homework";
 import { prisma } from "@/lib/prisma";
+import { cleanEssay, cleanLosses, cleanMarkedPhotos, cleanPhotos, tallyLosses } from "@/lib/waec-marking";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,15 @@ export async function GET() {
       submissions: { where: { studentId: userId } },
     },
   });
+  const since = Date.now() - 60 * 24 * 60 * 60 * 1000;
+  const marksLost = tallyLosses(
+    homework
+      .map((item) => item.submissions[0])
+      .filter((mine) => mine?.markedAt && mine.markedAt.getTime() >= since)
+      .map((mine) => mine!.lossReasons)
+  ).map((reason) => ({ key: reason.key, label: reason.label, tip: reason.tip, count: reason.count }));
   return NextResponse.json({
+    marksLost,
     homework: homework.map((item) => {
       const mine = item.submissions[0] ?? null;
       return {
@@ -46,9 +55,13 @@ export async function GET() {
               text: mine.text,
               fileUrl: mine.fileUrl,
               fileName: mine.fileName,
+              photos: cleanPhotos(mine.photos),
               submittedAt: mine.submittedAt.toISOString(),
               grade: mine.grade,
               feedback: mine.feedback,
+              losses: cleanLosses(mine.lossReasons),
+              essay: cleanEssay(mine.essayScores),
+              markedPhotos: cleanMarkedPhotos(mine.markedPhotos, cleanPhotos(mine.photos).length),
               markedAt: mine.markedAt?.toISOString() ?? null,
             }
           : null,

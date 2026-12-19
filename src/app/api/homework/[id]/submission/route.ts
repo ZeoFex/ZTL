@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { auth } from "@/auth";
+import { Prisma } from "@/generated/prisma";
 import { loadSessionForHomework, ownHomeworkFile, submissionSchema } from "@/lib/homework";
 import { sessionStudentIds } from "@/lib/lesson-report";
 import { prisma } from "@/lib/prisma";
@@ -28,7 +29,11 @@ export async function POST(
 
   try {
     const data = submissionSchema.parse(await request.json());
-    if (!ownHomeworkFile(data.fileUrl, userId)) {
+    const photos = (data.photos ?? []).map((photo, index) => ({
+      url: photo.url,
+      name: photo.name?.trim() || `Page ${index + 1}`,
+    }));
+    if (!ownHomeworkFile(data.fileUrl, userId) || photos.some((photo) => !ownHomeworkFile(photo.url, userId))) {
       return NextResponse.json({ error: "Upload the file again" }, { status: 400 });
     }
     const existing = await prisma.homeworkSubmission.findUnique({
@@ -42,6 +47,7 @@ export async function POST(
       text: data.text?.trim() || null,
       fileUrl: data.fileUrl || null,
       fileName: data.fileUrl ? data.fileName || "Answer" : null,
+      photos: photos.length > 0 ? photos : Prisma.DbNull,
       submittedAt: new Date(),
     };
     await prisma.homeworkSubmission.upsert({

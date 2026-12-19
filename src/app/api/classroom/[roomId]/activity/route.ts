@@ -3,7 +3,8 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma";
 import {
   POLL_MAX_OPTIONS,
-  POLL_OPTION_MAX,
+  COMMAND_OPTION_MAX,
+  POLL_EXPLAIN_MAX,
   POLL_QUESTION_MAX,
   PRESENT_MAX_PAGES,
   TIMER_MAX_MS,
@@ -37,8 +38,10 @@ const schema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("poll-start"),
     question: z.string().min(1).max(POLL_QUESTION_MAX),
-    options: z.array(z.string().max(POLL_OPTION_MAX)).min(2).max(POLL_MAX_OPTIONS),
+    options: z.array(z.string().max(COMMAND_OPTION_MAX)).min(2).max(POLL_MAX_OPTIONS),
     correct: z.number().int().min(0).max(POLL_MAX_OPTIONS - 1).nullable(),
+    kind: z.enum(["poll", "command"]).optional(),
+    explain: z.string().max(POLL_EXPLAIN_MAX).nullable().optional(),
   }),
   z.object({ action: z.enum(["poll-close", "poll-reveal", "poll-end"]) }),
   z.object({
@@ -218,6 +221,8 @@ export async function POST(
         question: command.question,
         options: command.options,
         correct: command.correct,
+        kind: command.kind,
+        explain: command.explain ?? null,
         at: now,
       };
       break;
