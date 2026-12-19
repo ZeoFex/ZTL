@@ -1163,24 +1163,37 @@ function Confetti() {
   const [burst, setBurst] = useState<{ id: string; pieces: ConfettiPiece[] } | null>(null);
   const seenRef = useRef<string | null>(null);
 
+  const celebrateId = celebrate?.id ?? null;
+  const celebrateAt = celebrate?.at ?? 0;
+  const offsetRef = useRef(offset);
   useEffect(() => {
-    if (!celebrate || seenRef.current === celebrate.id) return;
+    offsetRef.current = offset;
+  }, [offset]);
+
+  // Start a burst once per celebration. The class state is polled every few
+  // seconds, so this must depend on the celebration's id only.
+  useEffect(() => {
+    if (!celebrateId || seenRef.current === celebrateId) return;
     const first = seenRef.current === null;
-    seenRef.current = celebrate.id;
+    seenRef.current = celebrateId;
     // Joining late (or reloading) should not replay an old celebration.
-    if (first && Date.now() + offset - celebrate.at > 8000) return;
+    if (first && Date.now() + offsetRef.current - celebrateAt > 8000) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     playTone([523, 659, 784, 1047], 0.09);
     const show = window.setTimeout(
-      () => setBurst({ id: celebrate.id, pieces: makeConfetti(reduce ? 24 : 110) }),
+      () => setBurst({ id: celebrateId, pieces: makeConfetti(reduce ? 24 : 110) }),
       0
     );
+    return () => window.clearTimeout(show);
+  }, [celebrateAt, celebrateId]);
+
+  // Each burst clears itself, whatever else re-renders meanwhile.
+  const burstId = burst?.id ?? null;
+  useEffect(() => {
+    if (!burstId) return;
     const hide = window.setTimeout(() => setBurst(null), CONFETTI_MS);
-    return () => {
-      window.clearTimeout(show);
-      window.clearTimeout(hide);
-    };
-  }, [celebrate, offset]);
+    return () => window.clearTimeout(hide);
+  }, [burstId]);
 
   if (!burst) return null;
   return (
