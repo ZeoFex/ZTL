@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn, formatDate } from "@/lib/utils";
+import { MAX_PHOTOS, type EssayScores } from "@/lib/waec-marking";
+import { EssayScorer, LossPicker, MarksLostView, type Losses } from "./homework-marking";
+import { PhotoPicker, PhotoStrip, uploadHomeworkFile, type MarkedPhoto, type Photo } from "./homework-photos";
 
 type Submission = {
   id?: string;
@@ -15,10 +18,14 @@ type Submission = {
   text: string | null;
   fileUrl: string | null;
   fileName: string | null;
+  photos?: Photo[];
   submittedAt: string;
   late?: boolean;
   grade: string | null;
   feedback: string | null;
+  losses?: Losses | null;
+  essay?: EssayScores | null;
+  markedPhotos?: MarkedPhoto[];
   markedAt: string | null;
 };
 
@@ -49,19 +56,6 @@ export function HomeworkStatusBadge({ status }: { status: HomeworkStatus }) {
       {meta.label}
     </span>
   );
-}
-
-async function uploadHomeworkFile(file: File) {
-  const body = new FormData();
-  body.set("file", file);
-  const response = await fetch("/api/homework/upload", {
-    method: "POST",
-    credentials: "same-origin",
-    body,
-  });
-  const json = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(json.error ?? "Could not upload the file");
-  return { url: json.url as string, name: (json.name as string) || file.name };
 }
 
 function FilePicker({
@@ -194,7 +188,12 @@ function SetHomeworkForm({ sessionId, onDone }: { sessionId: string; onDone: () 
 function MarkForm({ submission, onDone }: { submission: Submission; onDone: () => void }) {
   const [grade, setGrade] = useState(submission.grade ?? "");
   const [feedback, setFeedback] = useState(submission.feedback ?? "");
+  const [losses, setLosses] = useState<Losses>(submission.losses ?? {});
+  const [essay, setEssay] = useState<EssayScores | null>(submission.essay ?? null);
+  const [marked, setMarked] = useState<MarkedPhoto[]>(submission.markedPhotos ?? []);
+  const [unsent, setUnsent] = useState(false);
   const [saving, setSaving] = useState(false);
+  const photos = submission.photos ?? [];
   const save = async () => {
     setSaving(true);
     try {
@@ -202,11 +201,12 @@ function MarkForm({ submission, onDone }: { submission: Submission; onDone: () =
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ grade, feedback }),
+        body: JSON.stringify({ grade, feedback, losses, essay, markedPhotos: marked }),
       });
       const json = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(json.error ?? "Could not save the mark");
       toast.success("Marked");
+      setUnsent(false);
       onDone();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save the mark");
@@ -214,19 +214,46 @@ function MarkForm({ submission, onDone }: { submission: Submission; onDone: () =
       setSaving(false);
     }
   };
+  const hasSomething =
+    grade.trim() || feedback.trim() || Object.keys(losses).length > 0 || essay || marked.length > 0;
   return (
-    <div className="mt-2 flex flex-wrap items-start gap-2">
-      <Input value={grade} onChange={(event) => setGrade(event.target.value)} placeholder="Grade, e.g. 8/10" className="w-32" maxLength={40} data-no-emoji />
-      <Textarea
-        value={feedback}
-        onChange={(event) => setFeedback(event.target.value)}
-        placeholder="Feedback for the student"
-        className="min-h-10 flex-1"
-        maxLength={4000}
-      />
-      <Button size="sm" className="rounded-xl" disabled={saving} onClick={() => void save()}>
-        {saving ? "Saving…" : submission.markedAt ? "Update mark" : "Save mark"}
-      </Button>
+    <div className="mt-2 space-y-2.5">
+      {photos.length > 0 && (
+        <div>
+          <p className="mb-1 text-xs text-slate-500">Handwritten pages. Open a page to tick, cross or write on it.</p>
+          <PhotoStrip
+            photos={photos}
+            marked={marked}
+            onMark={(index, url) => {
+              setMarked([...marked.filter((item) => item.index !== index), { index, url }].sort((a, b) => a.index - b.index));
+              setUnsent(true);
+            }}
+          />
+          {unsent && <p className="mt-1 text-xs font-medium text-amber-700">Marked pages are not sent yet. Press Save mark.</p>}
+        </div>
+      )}
+      <LossPicker value={losses} onChange={setLosses} />
+      <EssayScorer value={essay} onChange={setEssay} />
+      <div className="flex flex-wrap items-start gap-2">
+        <Input
+          value={grade}
+          onChange={(event) => setGrade(event.target.value)}
+          placeholder={essay ? "Grade (blank = essay total)" : "Grade, e.g. 8/10"}
+          className="w-44"
+          maxLength={40}
+          data-no-emoji
+        />
+        <Textarea
+          value={feedback}
+          onChange={(event) => setFeedback(event.target.value)}
+          placeholder="Feedback for the student"
+          className="min-h-10 flex-1"
+          maxLength={4000}
+        />
+        <Button size="sm" className="rounded-xl" disabled={saving || !hasSomething} onClick={() => void save()}>
+          {saving ? "Saving…" : submission.markedAt ? "Update mark" : "Save mark"}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -341,6 +368,7 @@ export function StudentHomeworkItem({
   const [file, setFile] = useState<{ url: string; name: string } | null>(
     submission?.fileUrl ? { url: submission.fileUrl, name: submission.fileName ?? "Answer" } : null
   );
+  const [photos, setPhotos] = useState<Photo[]>(submission?.photos ?? []);
   const [editing, setEditing] = useState(!submission);
   const [saving, setSaving] = useState(false);
 
@@ -351,7 +379,7 @@ export function StudentHomeworkItem({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ text, fileUrl: file?.url ?? null, fileName: file?.name ?? null }),
+        body: JSON.stringify({ text, fileUrl: file?.url ?? null, fileName: file?.name ?? null, photos }),
       });
       const json = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(json.error ?? "Could not hand it in");
@@ -390,21 +418,37 @@ export function StudentHomeworkItem({
             {submission.grade ? `Grade: ${submission.grade}` : "Marked"}
           </p>
           {submission.feedback && <p className="mt-1 whitespace-pre-wrap text-emerald-900">{submission.feedback}</p>}
+          <MarksLostView losses={submission.losses} essay={submission.essay} />
+          {(submission.photos?.length ?? 0) > 0 && (
+            <div className="mt-2">
+              <p className="mb-1 text-xs text-emerald-800">
+                {(submission.markedPhotos?.length ?? 0) > 0 ? "Your pages, marked by your tutor" : "Your pages"}
+              </p>
+              <PhotoStrip photos={submission.photos ?? []} marked={submission.markedPhotos} />
+            </div>
+          )}
+          {submission.fileUrl && (
+            <a href={submission.fileUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-blue-600">
+              <Paperclip className="h-4 w-4" />
+              {submission.fileName ?? "Answer"}
+            </a>
+          )}
         </div>
       ) : editing ? (
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 space-y-3">
+          <PhotoPicker photos={photos} onChange={setPhotos} max={MAX_PHOTOS} />
           <Textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="Type your answer, or attach a photo or file of your work"
-            className="min-h-24"
+            placeholder="Or type your answer here"
+            className="min-h-20"
             maxLength={8000}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <FilePicker value={file} onChange={setFile} label="Attach your work" />
+            <FilePicker value={file} onChange={setFile} label="Attach a file" />
             <Button
               className="rounded-xl"
-              disabled={saving || (!text.trim() && !file)}
+              disabled={saving || (!text.trim() && !file && photos.length === 0)}
               onClick={() => void handIn()}
             >
               {saving ? "Handing in…" : submission ? "Hand in again" : "Hand in"}
@@ -420,6 +464,7 @@ export function StudentHomeworkItem({
         <div className="mt-3 rounded-lg bg-slate-50 p-3 text-sm">
           <p className="text-xs text-slate-500">Handed in {formatDate(submission.submittedAt)}</p>
           {submission.text && <p className="mt-1 whitespace-pre-wrap text-slate-700">{submission.text}</p>}
+          <PhotoStrip photos={submission.photos ?? []} className="mt-2" />
           {submission.fileUrl && (
             <a href={submission.fileUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-blue-600">
               <Paperclip className="h-4 w-4" />

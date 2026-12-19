@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma";
 import { sendLessonReportEmail, type LessonSummary } from "@/lib/email/lesson-report";
 import { prisma } from "@/lib/prisma";
+import { tallyLosses } from "@/lib/waec-marking";
 
 /** Reports go out when the tutor saves notes after class, or this long after it ends. */
 export const REPORT_DELAY_MS = 6 * 60 * 60 * 1000;
@@ -45,7 +46,8 @@ export async function buildLessonSummary(
   });
   if (!session || !student) return null;
 
-  const [attendance, star, quiz, homework] = await Promise.all([
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const [attendance, star, quiz, homework, marked] = await Promise.all([
     prisma.sessionAttendance.findMany({
       where: { tutoringSessionId: sessionId, userId: studentId },
       select: { joinedAt: true, lastSeenAt: true },
@@ -64,6 +66,13 @@ export async function buildLessonSummary(
         where: { tutoringSessionId: sessionId },
         select: { title: true, dueAt: true },
         orderBy: { dueAt: "asc" },
+      })
+      .catch((error: unknown) => (missingTable(error) ? [] : Promise.reject(error))),
+    prisma.homeworkSubmission
+      .findMany({
+        where: { studentId, markedAt: { gte: since } },
+        select: { lossReasons: true },
+        take: 100,
       })
       .catch((error: unknown) => (missingTable(error) ? [] : Promise.reject(error))),
   ]);
@@ -88,6 +97,11 @@ export async function buildLessonSummary(
     quizRight: quiz.filter((answer) => answer.correct).length,
     notes: session.recap,
     homework,
+    marksLost: tallyLosses(marked.map((row) => row.lossReasons)).map((reason) => ({
+      label: reason.label,
+      tip: reason.tip,
+      count: reason.count,
+    })),
   };
 }
 

@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { auth } from "@/auth";
-import { markSchema } from "@/lib/homework";
+import { Prisma } from "@/generated/prisma";
+import { markSchema, ownHomeworkFile } from "@/lib/homework";
+import {
+  cleanEssay,
+  cleanLosses,
+  cleanMarkedPhotos,
+  cleanPhotos,
+  ESSAY_TOTAL,
+  essayTotal,
+} from "@/lib/waec-marking";
 import { prisma } from "@/lib/prisma";
 
-/** The tutor marks a student's homework with a grade and feedback. */
+/** The tutor marks a student's homework: grade, feedback, where marks were lost, essay split, marked-up photos. */
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -14,7 +23,7 @@ export async function PATCH(
   const { id } = await params;
   const submission = await prisma.homeworkSubmission.findUnique({
     where: { id },
-    select: { homework: { select: { tutorId: true } } },
+    select: { photos: true, homework: { select: { tutorId: true } } },
   });
   if (!submission) return NextResponse.json({ error: "Answer not found" }, { status: 404 });
   if (submission.homework.tutorId !== authSession.user.id) {
@@ -22,14 +31,30 @@ export async function PATCH(
   }
   try {
     const data = markSchema.parse(await request.json());
-    if (!data.grade?.trim() && !data.feedback?.trim()) {
-      return NextResponse.json({ error: "Add a grade or feedback" }, { status: 400 });
+    const losses = cleanLosses(data.losses);
+    const essay = data.essay ? cleanEssay(data.essay) : null;
+    if (data.essay && !essay) {
+      return NextResponse.json({ error: "Check the essay marks" }, { status: 400 });
+    }
+    const photoCount = cleanPhotos(submission.photos).length;
+    const markedPhotos = cleanMarkedPhotos(data.markedPhotos, photoCount);
+    if (markedPhotos.some((photo) => !ownHomeworkFile(photo.url, submission.homework.tutorId))) {
+      return NextResponse.json({ error: "Save the marked photo again" }, { status: 400 });
+    }
+    let grade = data.grade?.trim() || null;
+    if (!grade && essay) grade = `${essayTotal(essay)}/${ESSAY_TOTAL}`;
+    const feedback = data.feedback?.trim() || null;
+    if (!grade && !feedback && Object.keys(losses).length === 0 && markedPhotos.length === 0) {
+      return NextResponse.json({ error: "Add a grade, feedback or where marks were lost" }, { status: 400 });
     }
     await prisma.homeworkSubmission.update({
       where: { id },
       data: {
-        grade: data.grade?.trim() || null,
-        feedback: data.feedback?.trim() || null,
+        grade,
+        feedback,
+        lossReasons: Object.keys(losses).length > 0 ? losses : Prisma.DbNull,
+        essayScores: essay ?? Prisma.DbNull,
+        markedPhotos: markedPhotos.length > 0 ? markedPhotos : Prisma.DbNull,
         markedAt: new Date(),
       },
     });

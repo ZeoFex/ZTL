@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { StudentPageHeader } from "@/components/layout/student-page-header";
+import { MarksLostSummary } from "@/components/sessions/homework-marking";
 import { StudentHomeworkItem, type HomeworkStatus } from "@/components/sessions/homework-panel";
+import type { MarkedPhoto, Photo } from "@/components/sessions/homework-photos";
+import type { EssayScores } from "@/lib/waec-marking";
 
 type Row = {
   id: string;
@@ -20,9 +23,13 @@ type Row = {
     text: string | null;
     fileUrl: string | null;
     fileName: string | null;
+    photos?: Photo[];
     submittedAt: string;
     grade: string | null;
     feedback: string | null;
+    losses?: Record<string, number> | null;
+    essay?: EssayScores | null;
+    markedPhotos?: MarkedPhoto[];
     markedAt: string | null;
   } | null;
 };
@@ -35,11 +42,15 @@ const FILTERS: Array<{ key: "open" | "done"; label: string }> = [
 export default function StudentHomeworkPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [filter, setFilter] = useState<"open" | "done">("open");
+  const [marksLost, setMarksLost] = useState<Array<{ key: string; label: string; tip: string; count: number }>>([]);
 
   const load = useCallback(() => {
     fetch("/api/student/homework", { credentials: "same-origin" })
       .then((response) => response.json())
-      .then((json) => setRows(json.homework ?? []))
+      .then((json) => {
+        setRows(json.homework ?? []);
+        setMarksLost(json.marksLost ?? []);
+      })
       .catch(() => setRows([]));
   }, []);
 
@@ -59,6 +70,7 @@ export default function StudentHomeworkPage() {
         title="Homework"
         description="Work your tutors set after class. Hand it in here and see their marks."
       />
+      <MarksLostSummary items={marksLost} />
       <div className="mb-4 flex gap-2">
         {FILTERS.map((item) => (
           <button

@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { sessionStudentIds } from "@/lib/lesson-report";
 import { prisma } from "@/lib/prisma";
+import { MAX_PHOTOS } from "@/lib/waec-marking";
+
+const photoSchema = z.object({
+  url: z.string().min(1).max(600),
+  name: z.string().max(200).optional().nullable(),
+});
 
 export const homeworkSchema = z.object({
   title: z.string().trim().min(2, "Give the homework a title").max(120),
@@ -15,14 +21,37 @@ export const submissionSchema = z
     text: z.string().trim().max(8000).optional().nullable(),
     fileUrl: z.string().max(600).optional().nullable(),
     fileName: z.string().max(200).optional().nullable(),
+    photos: z
+      .array(photoSchema)
+      .max(MAX_PHOTOS, `Up to ${MAX_PHOTOS} photos`)
+      .optional()
+      .nullable(),
   })
-  .refine((value) => Boolean(value.text?.trim() || value.fileUrl), {
-    message: "Write an answer or attach a file",
+  .refine((value) => Boolean(value.text?.trim() || value.fileUrl || value.photos?.length), {
+    message: "Write an answer, add photos of your work or attach a file",
   });
 
 export const markSchema = z.object({
   grade: z.string().trim().max(40).optional().nullable(),
   feedback: z.string().trim().max(4000).optional().nullable(),
+  /** Marks lost per reason, e.g. { spelling: 2 }. Unknown reasons are dropped. */
+  losses: z.record(z.string(), z.number().int().min(0).max(50)).optional().nullable(),
+  /** WAEC essay split, or null to clear it. */
+  essay: z
+    .object({
+      content: z.number().min(0).max(10),
+      organisation: z.number().min(0).max(10),
+      expression: z.number().min(0).max(20),
+      mechanical: z.number().min(0).max(10),
+    })
+    .optional()
+    .nullable(),
+  /** The tutor's marked-up copies of the student's photos. */
+  markedPhotos: z
+    .array(z.object({ index: z.number().int().min(0).max(MAX_PHOTOS - 1), url: z.string().min(1).max(600) }))
+    .max(MAX_PHOTOS)
+    .optional()
+    .nullable(),
 });
 
 /** Only files this person uploaded through the homework upload are accepted. */

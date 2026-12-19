@@ -10,6 +10,10 @@ export const ACTIVITY_TOPIC = "activity";
 export const POLL_MAX_OPTIONS = 6;
 export const POLL_QUESTION_MAX = 300;
 export const POLL_OPTION_MAX = 120;
+/** Command-word drills show whole model answers, so their options can be longer. */
+export const COMMAND_OPTION_MAX = 400;
+export const POLL_EXPLAIN_MAX = 600;
+export type PollKind = "poll" | "command";
 export const TIMER_MAX_MS = 3 * 60 * 60 * 1000;
 const MAX_HANDS = 60;
 const MAX_PRESSES = 60;
@@ -24,6 +28,10 @@ export type ActivityPoll = {
   options: string[];
   /** Index of the right answer for a quiz, or null for a plain poll. */
   correct: number | null;
+  /** "command": a command-word drill ("which answer earns full marks?"). */
+  kind?: PollKind;
+  /** Why the right answer is right; shown to students with the results. */
+  explain?: string | null;
   /** Students can still answer. */
   open: boolean;
   /** Students can see the results (and the right answer). */
@@ -93,6 +101,8 @@ export type ActivityAction =
       question: string;
       options: string[];
       correct: number | null;
+      kind?: PollKind;
+      explain?: string | null;
       at: number;
     }
   | { type: "poll-answer"; identity: string; name: string; choice: number }
@@ -188,8 +198,10 @@ export function reduceActivity(state: ActivityState, action: ActivityAction): Ac
     }
     case "poll-start": {
       const question = cleanText(action.question, POLL_QUESTION_MAX);
+      const kind: PollKind = action.kind === "command" ? "command" : "poll";
+      const optionMax = kind === "command" ? COMMAND_OPTION_MAX : POLL_OPTION_MAX;
       const options = action.options
-        .map((option) => cleanText(option, POLL_OPTION_MAX))
+        .map((option) => cleanText(option, optionMax))
         .filter(Boolean)
         .slice(0, POLL_MAX_OPTIONS);
       if (!question || options.length < 2) return state;
@@ -204,6 +216,8 @@ export function reduceActivity(state: ActivityState, action: ActivityAction): Ac
           question,
           options,
           correct,
+          kind,
+          explain: action.explain ? cleanText(action.explain, POLL_EXPLAIN_MAX) || null : null,
           open: true,
           reveal: false,
           startedAt: action.at,
@@ -372,6 +386,9 @@ export type PollView = {
   startedAt: number;
   /** Only once revealed, or for the tutor. */
   correct: number | null;
+  kind: PollKind;
+  /** Only once revealed, or for the tutor. */
+  explain: string | null;
   /** Answers per option; only once revealed, or for the tutor. */
   counts: number[] | null;
   total: number;
@@ -407,6 +424,8 @@ export function viewActivity(
       reveal: state.poll.reveal,
       startedAt: state.poll.startedAt,
       correct: showResults ? state.poll.correct : null,
+      kind: state.poll.kind ?? "poll",
+      explain: showResults ? (state.poll.explain ?? null) : null,
       counts: showResults ? counts : null,
       total: entries.length,
       myChoice: state.poll.answers[identity]?.choice ?? null,

@@ -633,19 +633,27 @@ model Homework {
 }
 
 model HomeworkSubmission {
-  id          String    @id @default(cuid())
-  homeworkId  String
-  homework    Homework  @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
-  studentId   String
-  student     User      @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  text        String?   @db.Text
-  fileUrl     String?
-  fileName    String?
-  submittedAt DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  grade       String?
-  feedback    String?   @db.Text
-  markedAt    DateTime?
+  id           String    @id @default(cuid())
+  homeworkId   String
+  homework     Homework  @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      User      @relation("HomeworkStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  text         String?   @db.Text
+  fileUrl      String?
+  fileName     String?
+  submittedAt  DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  /// Photos of handwritten pages, in order: [{ url, name }].
+  photos       Json?
+  grade        String?
+  feedback     String?   @db.Text
+  /// WAEC-style marking: how many marks were lost to each reason, e.g. { "spelling": 2 }.
+  lossReasons  Json?
+  /// Essay marked on WAEC's split: { content, organisation, expression, mechanical }.
+  essayScores  Json?
+  /// The tutor's marked-up copies of the photos: [{ index, url }].
+  markedPhotos Json?
+  markedAt     DateTime?
 
   @@unique([homeworkId, studentId])
   @@index([studentId])

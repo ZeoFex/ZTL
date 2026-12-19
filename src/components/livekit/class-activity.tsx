@@ -10,6 +10,7 @@ import {
   ListChecks,
   Pause,
   Play,
+  Quote,
   RotateCcw,
   Sparkles,
   Star,
@@ -46,6 +47,8 @@ import {
   type ActivityView,
 } from "@/lib/class-activity";
 import { parseParticipantRole, participantLabel } from "@/lib/classroom-participant";
+import type { CommandQuiz } from "@/lib/command-words";
+import { CommandComposer } from "./command-drill";
 import type { ClassroomRole } from "@/lib/livekit";
 import { cn } from "@/lib/utils";
 
@@ -304,7 +307,28 @@ export function RaiseHandButton({ className }: { className?: string }) {
 /* Tutor: class tools dialog                                           */
 /* ------------------------------------------------------------------ */
 
-type ToolTab = "poll" | "timer" | "pick" | "buzzer";
+type ToolTab = "poll" | "command" | "timer" | "pick" | "buzzer";
+
+function CommandTab({ onDone }: { onDone: () => void }) {
+  const activity = useActivity();
+  const send = (quiz: CommandQuiz) => {
+    void activity
+      .act({
+        action: "poll-start",
+        kind: "command",
+        question: quiz.question,
+        options: quiz.options,
+        correct: quiz.correct,
+        explain: quiz.explain,
+      })
+      .then(() => {
+        toast.success("Drill sent to the class");
+        onDone();
+      })
+      .catch((error: unknown) => toast.error(errorText(error, "Could not send the drill")));
+  };
+  return <CommandComposer busy={activity.busy} onSend={send} />;
+}
 
 const POLL_PRESETS: Array<{ label: string; options: string[] }> = [
   { label: "A–D", options: ["A", "B", "C", "D"] },
@@ -618,6 +642,7 @@ export function ClassToolsDialog({
   const close = () => onOpenChange(false);
   const tabs: Array<{ key: ToolTab; label: string; icon: ReactNode }> = [
     { key: "poll", label: "Poll / quiz", icon: <ListChecks className="h-4 w-4" /> },
+    { key: "command", label: "Command words", icon: <Quote className="h-4 w-4" /> },
     { key: "timer", label: "Timer", icon: <Timer className="h-4 w-4" /> },
     { key: "pick", label: "Pick", icon: <Dices className="h-4 w-4" /> },
     { key: "buzzer", label: "Buzzer", icon: <Bell className="h-4 w-4" /> },
@@ -629,7 +654,7 @@ export function ClassToolsDialog({
           <DialogTitle>Class tools</DialogTitle>
           <DialogDescription>Keep the class involved. Everyone sees these live.</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
+        <div className="grid grid-cols-5 gap-1 rounded-xl bg-muted p-1">
           {tabs.map((item) => (
             <button
               key={item.key}
@@ -647,6 +672,7 @@ export function ClassToolsDialog({
           ))}
         </div>
         {tab === "poll" && <PollComposer onDone={close} />}
+        {tab === "command" && <CommandTab onDone={close} />}
         {tab === "timer" && <TimerComposer onDone={close} />}
         {tab === "pick" && <PickComposer onDone={close} />}
         {tab === "buzzer" && <BuzzerComposer onDone={close} />}
@@ -814,6 +840,7 @@ function PollCard() {
   const [showNames, setShowNames] = useState(false);
   if (!poll) return null;
   const quiz = tutor ? poll.correct !== null : poll.reveal && poll.correct !== null;
+  const drill = poll.kind === "command";
   const fail = (error: unknown) => toast.error(errorText(error, "Could not update the question"));
   const max = Math.max(1, ...(poll.counts ?? [1]));
 
@@ -825,11 +852,14 @@ function PollCard() {
 
   return (
     <Card
-      title={quiz ? "Quiz" : "Poll"}
+      title={drill ? "Command words" : quiz ? "Quiz" : "Poll"}
       icon={<ListChecks className="h-4 w-4" />}
       onClose={tutor ? () => void activity.act({ action: "poll-end" }).catch(fail) : undefined}
     >
       <p className="mb-2 text-sm font-medium leading-snug">{poll.question}</p>
+      {drill && !poll.question.startsWith("In an exam question") && (
+        <p className="-mt-1 mb-2 text-xs font-semibold text-primary">Which answer earns full marks?</p>
+      )}
       <ul className="space-y-1.5">
         {poll.options.map((option, index) => {
           const mine = poll.myChoice === index;
@@ -861,7 +891,14 @@ function PollCard() {
                     aria-hidden
                   />
                 )}
-                <span className="relative min-w-0 flex-1 truncate">{option}</span>
+                {drill && (
+                  <span className="relative shrink-0 self-start font-semibold text-muted-foreground">
+                    {String.fromCharCode(65 + index)}
+                  </span>
+                )}
+                <span className={cn("relative min-w-0 flex-1", drill ? "whitespace-normal leading-snug" : "truncate")}>
+                  {option}
+                </span>
                 {showBar && right && <Check className="relative h-4 w-4 text-emerald-600" />}
                 {mine && !showBar && <Check className="relative h-4 w-4 text-primary" />}
                 {showBar && <span className="relative text-xs tabular-nums text-muted-foreground">{count}</span>}
@@ -870,6 +907,11 @@ function PollCard() {
           );
         })}
       </ul>
+      {poll.explain && (
+        <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs leading-snug text-emerald-900">
+          <strong>Why:</strong> {poll.explain}
+        </p>
+      )}
       <p className="mt-2 text-xs text-muted-foreground">
         {tutor
           ? `${poll.total} answered${poll.open ? "" : " · answers closed"}`
