@@ -67,6 +67,8 @@ const EMPTY_VIEW: ActivityView = {
   pick: null,
   buzzer: null,
   stars: {},
+  boardTheme: null,
+  celebrate: null,
 };
 
 const ActivityContext = createContext<ActivityContextValue | null>(null);
@@ -138,6 +140,8 @@ export function ActivityProvider({
         pick: json.pick ?? null,
         buzzer: json.buzzer ?? null,
         stars: json.stars ?? {},
+        boardTheme: json.boardTheme ?? null,
+        celebrate: json.celebrate ?? null,
       });
     },
     []
@@ -644,8 +648,42 @@ export function ClassToolsDialog({
         {tab === "timer" && <TimerComposer onDone={close} />}
         {tab === "pick" && <PickComposer onDone={close} />}
         {tab === "buzzer" && <BuzzerComposer onDone={close} />}
+        <CelebrateButton className="w-full" onDone={close} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Confetti and a cheer on everyone's screen. Tutor only. */
+export function CelebrateButton({
+  className,
+  compact,
+  onDone,
+}: {
+  className?: string;
+  compact?: boolean;
+  onDone?: () => void;
+}) {
+  const activity = useOptionalActivity();
+  if (!activity || activity.role !== "tutor") return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size={compact ? "sm" : "default"}
+      className={cn("gap-1.5", className)}
+      disabled={activity.busy}
+      title="Celebrate with confetti on everyone's screen"
+      onClick={() => {
+        activity
+          .act({ action: "celebrate" })
+          .then(() => onDone?.())
+          .catch((error) => toast.error(errorText(error, "Could not celebrate")));
+      }}
+    >
+      <span aria-hidden>🎉</span>
+      {compact ? <span className="sr-only">Celebrate</span> : "Celebrate the class"}
+    </Button>
   );
 }
 
@@ -1069,14 +1107,104 @@ export function ActivityOverlay() {
   const { view, role } = activity;
   const any =
     view.timer || view.poll || view.pick || view.buzzer || (role === "tutor" && view.hands.length > 0);
-  if (!any) return null;
   return (
-    <div className="pointer-events-none absolute right-2 top-2 z-20 flex max-h-[calc(100%-1rem)] w-[min(20rem,calc(100%-1rem))] flex-col gap-2 overflow-y-auto sm:right-3 sm:top-3">
-      <HandsCard />
-      <TimerCard />
-      <PollCard />
-      <BuzzerCard />
-      <PickCard />
+    <>
+      <Confetti />
+      {any ? (
+        <div className="pointer-events-none absolute right-2 top-2 z-20 flex max-h-[calc(100%-1rem)] w-[min(20rem,calc(100%-1rem))] flex-col gap-2 overflow-y-auto sm:right-3 sm:top-3">
+          <HandsCard />
+          <TimerCard />
+          <PollCard />
+          <BuzzerCard />
+          <PickCard />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Celebrate: confetti on everyone's screen                            */
+/* ------------------------------------------------------------------ */
+
+const CONFETTI_COLORS = ["#0071E3", "#facc15", "#ef4444", "#22c55e", "#a855f7", "#f97316", "#ec4899", "#06b6d4"];
+const CONFETTI_MS = 3800;
+
+type ConfettiPiece = {
+  left: number;
+  delay: number;
+  duration: number;
+  drift: number;
+  spin: number;
+  size: number;
+  color: string;
+  round: boolean;
+};
+
+function makeConfetti(count: number): ConfettiPiece[] {
+  return Array.from({ length: count }, (_, index) => ({
+    left: Math.random() * 100,
+    delay: Math.random() * 0.6,
+    duration: 2.2 + Math.random() * 1.4,
+    drift: (Math.random() - 0.5) * 160,
+    spin: 360 + Math.random() * 720,
+    size: 7 + Math.random() * 7,
+    color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+    round: Math.random() < 0.3,
+  }));
+}
+
+function Confetti() {
+  const activity = useOptionalActivity();
+  const celebrate = activity?.view.celebrate ?? null;
+  const offset = activity?.offset ?? 0;
+  const [burst, setBurst] = useState<{ id: string; pieces: ConfettiPiece[] } | null>(null);
+  const seenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!celebrate || seenRef.current === celebrate.id) return;
+    const first = seenRef.current === null;
+    seenRef.current = celebrate.id;
+    // Joining late (or reloading) should not replay an old celebration.
+    if (first && Date.now() + offset - celebrate.at > 8000) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    playTone([523, 659, 784, 1047], 0.09);
+    const show = window.setTimeout(
+      () => setBurst({ id: celebrate.id, pieces: makeConfetti(reduce ? 24 : 110) }),
+      0
+    );
+    const hide = window.setTimeout(() => setBurst(null), CONFETTI_MS);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+  }, [celebrate, offset]);
+
+  if (!burst) return null;
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[70] overflow-hidden" aria-hidden key={burst.id}>
+      <style>{`@keyframes ztl-confetti{0%{transform:translate3d(0,-10vh,0) rotate(0)}100%{transform:translate3d(var(--drift),110vh,0) rotate(var(--spin))}}`}</style>
+      <div className="absolute left-1/2 top-[18%] -translate-x-1/2 animate-bounce rounded-full bg-white/95 px-5 py-2 text-lg font-bold text-slate-900 shadow-xl">
+        🎉 Well done! 🎉
+      </div>
+      {burst.pieces.map((piece, index) => (
+        <span
+          key={index}
+          className="absolute top-0 block"
+          style={
+            {
+              left: `${piece.left}%`,
+              width: piece.size,
+              height: piece.round ? piece.size : piece.size * 0.45,
+              background: piece.color,
+              borderRadius: piece.round ? "9999px" : "2px",
+              animation: `ztl-confetti ${piece.duration}s cubic-bezier(.2,.6,.4,1) ${piece.delay}s forwards`,
+              "--drift": `${piece.drift}px`,
+              "--spin": `${piece.spin}deg`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
     </div>
   );
 }

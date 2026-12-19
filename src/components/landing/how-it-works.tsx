@@ -1,12 +1,12 @@
 import { MotionCard, MotionTitle, RevealGroup } from "@/components/landing/motion-card";
-import { EduStage, type EduKind } from "@/components/landing/edu-stage";
+import { BookTimeArt, FindTutorArt, JoinClassArt } from "@/components/landing/step-art";
 import { SectionHeading } from "@/components/landing/section-heading";
 import type { LandingCms } from "@/lib/cms-types";
 
-const stepScenes: Array<{ kind: EduKind; label: string }> = [
-  { kind: "book", label: "Animated open book" },
-  { kind: "geometry", label: "Animated geometric model with a clock ring" },
-  { kind: "molecule", label: "Animated molecular model" },
+const stepScenes = [
+  { Art: FindTutorArt, label: "Searching tutor profiles with ratings, subjects and a verified badge" },
+  { Art: BookTimeArt, label: "A calendar with a chosen day, open times and a booked confirmation" },
+  { Art: JoinClassArt, label: "A live class with the tutor on video, a whiteboard and students" },
 ];
 
 export function HowItWorks({ content }: { content: LandingCms["howItWorks"] }) {
@@ -27,7 +27,7 @@ export function HowItWorks({ content }: { content: LandingCms["howItWorks"] }) {
             return (
               <MotionCard key={item.step} index={index} className="h-full">
                 <div className="h-full">
-                  <EduStage kind={scene.kind} label={item.imageAlt || scene.label} className="aspect-[16/10] w-full" />
+                  <scene.Art label={scene.label} className="aspect-[16/10] w-full" />
                   <span className="mt-4 block text-sm font-medium text-muted-foreground">
                     Step {item.step}
                   </span>

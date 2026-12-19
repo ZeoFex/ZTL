@@ -11,6 +11,7 @@ import {
   type ActivityState,
 } from "@/lib/class-activity";
 import { changeActivity, readActivity } from "@/lib/class-activity-store";
+import { isBoardTheme } from "@/lib/whiteboard";
 import { resolveClassroomActor, type ClassroomActor } from "@/lib/classroom-connection";
 import { publishActivityRefresh } from "@/lib/livekit-room-admin";
 import { prisma } from "@/lib/prisma";
@@ -48,6 +49,8 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("pick-clear") }),
   z.object({ action: z.enum(["buzzer-open", "buzzer-close", "buzzer-clear"]) }),
   z.object({ action: z.literal("star"), person, delta: z.union([z.literal(1), z.literal(-1)]) }),
+  z.object({ action: z.literal("board-theme"), theme: z.string().max(20).nullable() }),
+  z.object({ action: z.literal("celebrate") }),
 ]);
 
 const STUDENT_ACTIONS = new Set(["hand-raise", "hand-lower", "poll-answer", "buzzer-press"]);
@@ -221,6 +224,15 @@ export async function POST(
     case "timer-start":
     case "timer-pause":
       action = { type: command.action, at: now };
+      break;
+    case "board-theme":
+      if (command.theme !== null && !isBoardTheme(command.theme)) {
+        return NextResponse.json({ error: "Choose a board colour" }, { status: 400 });
+      }
+      action = { type: "board-theme", theme: command.theme };
+      break;
+    case "celebrate":
+      action = { type: "celebrate", id: crypto.randomUUID(), at: now };
       break;
     case "timer-set":
       action = {

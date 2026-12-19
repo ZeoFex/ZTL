@@ -1,13 +1,54 @@
-import { isShapeTool, type BoardBackground, type WhiteboardStroke } from "@/lib/whiteboard";
+import {
+  BOARD_SURFACES,
+  inkFor,
+  isShapeTool,
+  stampEmoji,
+  type BoardBackground,
+  type BoardSurface,
+  type WhiteboardStroke,
+} from "@/lib/whiteboard";
 
-const PAPER = "#ffffff";
-const RULE = "#e2e8f0";
-const DOT = "#cbd5e1";
+const WHITE_BOARD: BoardSurface = BOARD_SURFACES[0];
+const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif';
 
 function lineWidthFor(stroke: WhiteboardStroke, width: number) {
   if (stroke.tool === "eraser") return Math.max(10, stroke.width * width);
   if (stroke.tool === "highlighter") return Math.max(10, stroke.width * width * 3);
-  return Math.max(1.5, stroke.width * width);
+  return Math.max(0.75, stroke.width * width);
+}
+
+function drawStamp(ctx: CanvasRenderingContext2D, width: number, height: number, stroke: WhiteboardStroke) {
+  const point = stroke.points[0];
+  const size = Math.max(16, stroke.width * width);
+  ctx.save();
+  ctx.font = `${Math.round(size)}px ${EMOJI_FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(stampEmoji(stroke.stamp), point.x * width, point.y * height);
+  ctx.restore();
+}
+
+/** Each segment gets the next colour of the rainbow. */
+function drawRainbow(ctx: CanvasRenderingContext2D, width: number, height: number, stroke: WhiteboardStroke) {
+  const points = stroke.points;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = lineWidthFor(stroke, width);
+  if (points.length === 1) {
+    ctx.fillStyle = "hsl(0 85% 55%)";
+    ctx.beginPath();
+    ctx.arc(points[0].x * width, points[0].y * height, ctx.lineWidth / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 1; i < points.length; i += 1) {
+    ctx.strokeStyle = `hsl(${(i * 14) % 360} 85% 55%)`;
+    ctx.beginPath();
+    ctx.moveTo(points[i - 1].x * width, points[i - 1].y * height);
+    ctx.lineTo(points[i].x * width, points[i].y * height);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawArrowHead(
@@ -31,16 +72,19 @@ export function drawStroke(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  stroke: WhiteboardStroke
+  stroke: WhiteboardStroke,
+  surface: BoardSurface = WHITE_BOARD
 ) {
   const points = stroke.points;
   if (points.length === 0) return;
+  if (stroke.tool === "stamp") return drawStamp(ctx, width, height, stroke);
+  if (stroke.tool === "rainbow") return drawRainbow(ctx, width, height, stroke);
 
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.lineWidth = lineWidthFor(stroke, width);
-  ctx.strokeStyle = stroke.color;
+  ctx.strokeStyle = inkFor(stroke.color, surface);
   ctx.globalCompositeOperation = stroke.tool === "eraser" ? "destination-out" : "source-over";
   if (stroke.tool === "eraser") ctx.strokeStyle = "#000000";
   if (stroke.tool === "highlighter") {
@@ -107,12 +151,13 @@ function paintPaperBehind(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  background: BoardBackground
+  background: BoardBackground,
+  surface: BoardSurface
 ) {
   ctx.save();
   ctx.globalCompositeOperation = "destination-over";
   if (background === "lines" || background === "grid") {
-    ctx.strokeStyle = RULE;
+    ctx.strokeStyle = surface.dark ? "rgba(255,255,255,0.14)" : "rgba(15,23,42,0.11)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     const step = background === "lines" ? 36 : 32;
@@ -128,7 +173,7 @@ function paintPaperBehind(
     }
     ctx.stroke();
   } else if (background === "dots") {
-    ctx.fillStyle = DOT;
+    ctx.fillStyle = surface.dark ? "rgba(255,255,255,0.26)" : "rgba(15,23,42,0.22)";
     const step = 28;
     for (let y = step; y < height; y += step) {
       for (let x = step; x < width; x += step) {
@@ -136,7 +181,7 @@ function paintPaperBehind(
       }
     }
   }
-  ctx.fillStyle = PAPER;
+  ctx.fillStyle = surface.paper;
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
 }
@@ -147,15 +192,16 @@ function paintPage(
   height: number,
   strokes: WhiteboardStroke[],
   pageLabel: string | null,
-  background: BoardBackground
+  background: BoardBackground,
+  surface: BoardSurface = WHITE_BOARD
 ) {
   // Ink first, so the eraser removes ink only; the paper goes in behind it.
   ctx.clearRect(0, 0, width, height);
-  for (const stroke of strokes) drawStroke(ctx, width, height, stroke);
-  paintPaperBehind(ctx, width, height, background);
+  for (const stroke of strokes) drawStroke(ctx, width, height, stroke, surface);
+  paintPaperBehind(ctx, width, height, background, surface);
 
   if (pageLabel) {
-    ctx.fillStyle = "#94a3b8";
+    ctx.fillStyle = surface.dark ? "#cbd5e1" : "#94a3b8";
     ctx.font = "20px sans-serif";
     ctx.fillText(pageLabel, 24, 32);
   }
@@ -165,7 +211,8 @@ export function paintBoard(
   canvas: HTMLCanvasElement,
   strokes: WhiteboardStroke[],
   live: WhiteboardStroke | null,
-  background: BoardBackground = "plain"
+  background: BoardBackground = "plain",
+  surface: BoardSurface = WHITE_BOARD
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -183,7 +230,7 @@ export function paintBoard(
   }
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  paintPage(ctx, width, height, live ? [...strokes, live] : strokes, null, background);
+  paintPage(ctx, width, height, live ? [...strokes, live] : strokes, null, background, surface);
 }
 
 async function canvasFile(canvas: HTMLCanvasElement, name: string, type: string, quality?: number) {
@@ -222,7 +269,8 @@ export async function renderWhiteboardJpeg(pages: WhiteboardStroke[][]): Promise
 export async function renderWhiteboardPagePng(
   strokes: WhiteboardStroke[],
   background: BoardBackground,
-  pageNumber: number
+  pageNumber: number,
+  surface: BoardSurface = WHITE_BOARD
 ): Promise<File | null> {
   const width = 1400;
   const height = 1960;
@@ -231,6 +279,6 @@ export async function renderWhiteboardPagePng(
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  paintPage(ctx, width, height, strokes, null, background);
+  paintPage(ctx, width, height, strokes, null, background, surface);
   return canvasFile(canvas, `whiteboard-page-${pageNumber}.png`, "image/png");
 }

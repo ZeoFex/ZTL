@@ -13,18 +13,89 @@ export const WHITEBOARD_COLORS = [
 ] as const;
 
 /** Freehand tools draw a path; shape tools use the first and last point. */
-export const FREEHAND_TOOLS = ["pen", "highlighter", "eraser"] as const;
+export const FREEHAND_TOOLS = ["pen", "highlighter", "eraser", "rainbow"] as const;
 export const SHAPE_TOOLS = ["line", "arrow", "rect", "ellipse"] as const;
-export type WhiteboardTool = (typeof FREEHAND_TOOLS)[number] | (typeof SHAPE_TOOLS)[number];
+/** A sticker placed with one tap. */
+export const STAMP_TOOL = "stamp" as const;
+export type WhiteboardTool =
+  | (typeof FREEHAND_TOOLS)[number]
+  | (typeof SHAPE_TOOLS)[number]
+  | typeof STAMP_TOOL;
+
+/** Stickers for the board. Kept as ids so old and new clients agree. */
+export const STAMPS = [
+  { id: "star", emoji: "⭐", label: "Star" },
+  { id: "heart", emoji: "❤️", label: "Heart" },
+  { id: "smile", emoji: "😊", label: "Smile" },
+  { id: "thumb", emoji: "👍", label: "Thumbs up" },
+  { id: "check", emoji: "✅", label: "Tick" },
+  { id: "trophy", emoji: "🏆", label: "Trophy" },
+  { id: "rocket", emoji: "🚀", label: "Rocket" },
+  { id: "party", emoji: "🎉", label: "Party" },
+  { id: "bulb", emoji: "💡", label: "Idea" },
+  { id: "flower", emoji: "🌸", label: "Flower" },
+  { id: "sun", emoji: "☀️", label: "Sun" },
+  { id: "apple", emoji: "🍎", label: "Apple" },
+  { id: "cat", emoji: "🐱", label: "Cat" },
+  { id: "dog", emoji: "🐶", label: "Dog" },
+  { id: "question", emoji: "❓", label: "Question" },
+  { id: "hundred", emoji: "💯", label: "100" },
+] as const;
+export type StampId = (typeof STAMPS)[number]["id"];
+const STAMP_IDS: readonly string[] = STAMPS.map((stamp) => stamp.id);
+
+export function stampEmoji(id: string | undefined) {
+  return STAMPS.find((stamp) => stamp.id === id)?.emoji ?? "⭐";
+}
+
+/** Sticker sizes, as a share of the board's width. */
+export const STAMP_SIZES = [
+  { id: "s", value: 0.035, label: "Small" },
+  { id: "m", value: 0.055, label: "Medium" },
+  { id: "l", value: 0.08, label: "Large" },
+] as const;
 
 export function isShapeTool(tool: WhiteboardTool): tool is (typeof SHAPE_TOOLS)[number] {
   return (SHAPE_TOOLS as readonly string[]).includes(tool);
 }
 
-const ALL_TOOLS: readonly string[] = [...FREEHAND_TOOLS, ...SHAPE_TOOLS];
+const ALL_TOOLS: readonly string[] = [...FREEHAND_TOOLS, ...SHAPE_TOOLS, STAMP_TOOL];
 
 /** How the board looks behind the ink. Each viewer picks their own. */
 export type BoardBackground = "plain" | "lines" | "grid" | "dots";
+
+/** The board's colour. On dark boards black ink is shown as white. */
+export const BOARD_SURFACES = [
+  { id: "white", label: "White", paper: "#ffffff", dark: false },
+  { id: "cream", label: "Cream", paper: "#fdf6e3", dark: false },
+  { id: "sky", label: "Sky", paper: "#e0f2fe", dark: false },
+  { id: "mint", label: "Mint", paper: "#dcfce7", dark: false },
+  { id: "lemon", label: "Lemon", paper: "#fef9c3", dark: false },
+  { id: "pink", label: "Pink", paper: "#fce7f3", dark: false },
+  { id: "lavender", label: "Lavender", paper: "#ede9fe", dark: false },
+  { id: "dark", label: "Dark", paper: "#111827", dark: true },
+  { id: "chalk", label: "Chalkboard", paper: "#1e3a2f", dark: true },
+  { id: "night", label: "Night blue", paper: "#0f1e3d", dark: true },
+] as const;
+export type BoardSurfaceId = (typeof BOARD_SURFACES)[number]["id"];
+export type BoardSurface = (typeof BOARD_SURFACES)[number];
+/** "system" follows the device's light or dark setting. */
+export type BoardTheme = BoardSurfaceId | "system";
+
+export function isBoardTheme(value: unknown): value is BoardTheme {
+  return value === "system" || BOARD_SURFACES.some((surface) => surface.id === value);
+}
+
+export function boardSurface(theme: BoardTheme | null | undefined, systemDark = false): BoardSurface {
+  const id = !theme || theme === "system" ? (systemDark ? "dark" : "white") : theme;
+  return BOARD_SURFACES.find((surface) => surface.id === id) ?? BOARD_SURFACES[0];
+}
+
+/** Black ink is unreadable on a dark board, so it is drawn white there (and the reverse). */
+export function inkFor(color: string, surface: BoardSurface) {
+  if (surface.dark && color.toLowerCase() === WHITEBOARD_COLORS[0]) return "#f8fafc";
+  return color;
+}
 
 export const MAX_WHITEBOARD_PAGES = 8;
 
@@ -37,6 +108,8 @@ export type WhiteboardStroke = {
   color: string;
   width: number;
   points: WhiteboardPoint[];
+  /** Sticker id, for the stamp tool. */
+  stamp?: string;
 };
 
 export type BoardDocument = {
@@ -149,6 +222,9 @@ function isStroke(value: unknown): value is WhiteboardStroke {
   if (typeof stroke.tool !== "string" || !ALL_TOOLS.includes(stroke.tool)) return false;
   if (typeof stroke.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(stroke.color)) return false;
   if (typeof stroke.width !== "number" || stroke.width < 0.001 || stroke.width > 0.08) return false;
+  if (stroke.tool === STAMP_TOOL && (typeof stroke.stamp !== "string" || !STAMP_IDS.includes(stroke.stamp))) {
+    return false;
+  }
   if (!Array.isArray(stroke.points) || stroke.points.length < 1 || stroke.points.length > MAX_POINTS) {
     return false;
   }
