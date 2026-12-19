@@ -64,3 +64,34 @@ test("a batch moves strokes in one step and survives parsing", () => {
   assert.equal(parseOp({ type: "batch", page: 0, remove: [], add: [] }), null);
   assert.equal(parseOp({ type: "batch", page: 0, remove: ["x"], add: [{ id: "bad" }] }), null);
 });
+
+import { boardSurface, inkFor, isBoardTheme } from "./whiteboard";
+
+test("rainbow pen and stickers are accepted; unknown stickers are refused", () => {
+  assert.ok(parseBoardOp(stroke("rainbow")));
+  const sticker = (stamp: unknown) => ({
+    type: "stroke",
+    page: 0,
+    stroke: { id: "s", authorId: "t", tool: "stamp", color: "#111827", width: 0.055, stamp, points: [{ x: 0.5, y: 0.5 }] },
+  });
+  assert.ok(parseBoardOp(sticker("star")));
+  assert.equal(parseBoardOp(sticker("bomb")), null);
+  assert.equal(parseBoardOp(sticker(undefined)), null);
+});
+
+test("the finest pen (a third of the old thinnest) is valid", () => {
+  const fine = stroke("pen");
+  fine.stroke.width = 0.001;
+  assert.ok(parseBoardOp(fine));
+});
+
+test("board colours: system follows the device, black ink turns white on dark boards", () => {
+  assert.equal(boardSurface("system", false).id, "white");
+  assert.equal(boardSurface("system", true).id, "dark");
+  assert.equal(boardSurface("chalk").dark, true);
+  assert.equal(inkFor("#111827", boardSurface("chalk")), "#f8fafc");
+  assert.equal(inkFor("#111827", boardSurface("cream")), "#111827");
+  assert.equal(inkFor("#dc2626", boardSurface("dark")), "#dc2626");
+  assert.ok(isBoardTheme("night"));
+  assert.ok(!isBoardTheme("purple-rain"));
+});

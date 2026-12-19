@@ -13,9 +13,15 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  Monitor,
+  Moon,
   MousePointer2,
+  Palette,
   PenLine,
   Plus,
+  Rainbow,
+  Sticker,
+  Sun,
   Scissors,
   Square,
   Trash2,
@@ -34,11 +40,20 @@ import {
 } from "@/components/ui/dialog";
 import { useWhiteboard } from "@/hooks/useWhiteboard";
 import { useFloor } from "@/components/livekit/floor-control";
+import { CelebrateButton, useOptionalActivity } from "@/components/livekit/class-activity";
 import { parseParticipantRole } from "@/lib/classroom-participant";
 import type { ClassroomRole } from "@/lib/livekit";
 import {
+  BOARD_SURFACES,
+  boardSurface,
   boundsOf,
   clampShift,
+  inkFor,
+  isBoardTheme,
+  STAMP_SIZES,
+  STAMPS,
+  type BoardTheme,
+  type StampId,
   isShapeTool,
   limitPoints,
   MAX_BATCH,
@@ -56,10 +71,13 @@ import {
 import { paintBoard, renderWhiteboardJpeg, renderWhiteboardPagePng } from "@/lib/whiteboard-image";
 import { cn } from "@/lib/utils";
 
+/** Pen sizes as a share of the board's width. The finest is a third of the old thinnest. */
 const WIDTHS = [
-  { id: "thin", value: 0.003, label: "Thin" },
-  { id: "medium", value: 0.006, label: "Medium" },
-  { id: "thick", value: 0.012, label: "Thick" },
+  { id: "fine", value: 0.001, label: "Fine", dot: 2 },
+  { id: "thin", value: 0.002, label: "Thin", dot: 4 },
+  { id: "medium", value: 0.004, label: "Medium", dot: 6 },
+  { id: "thick", value: 0.007, label: "Thick", dot: 9 },
+  { id: "bold", value: 0.012, label: "Bold", dot: 12 },
 ] as const;
 
 type ToolChoice = WhiteboardTool | "select";
@@ -79,6 +97,8 @@ const TOOLS: { id: ToolChoice; label: string; key: string; icon: LucideIcon }[] 
   { id: "select", label: "Select, move, copy and paste", key: "v", icon: MousePointer2 },
   { id: "pen", label: "Pen", key: "p", icon: PenLine },
   { id: "highlighter", label: "Highlighter", key: "h", icon: Highlighter },
+  { id: "rainbow", label: "Rainbow pen", key: "b", icon: Rainbow },
+  { id: "stamp", label: "Stickers", key: "s", icon: Sticker },
   { id: "eraser", label: "Eraser", key: "e", icon: Eraser },
   { id: "line", label: "Line", key: "l", icon: Minus },
   { id: "arrow", label: "Arrow", key: "a", icon: ArrowUpRight },
@@ -94,6 +114,25 @@ const BACKGROUNDS: { id: BoardBackground; label: string }[] = [
 ];
 
 const BACKGROUND_KEY = "ztl-whiteboard-background";
+const THEME_KEY = "ztl-whiteboard-theme";
+
+function readSavedTheme(): BoardTheme {
+  if (typeof window === "undefined") return "system";
+  const saved = window.localStorage.getItem(THEME_KEY);
+  return isBoardTheme(saved) ? saved : "system";
+}
+
+function useSystemDark() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setDark(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return dark;
+}
 
 function readSavedBackground(): BoardBackground {
   if (typeof window === "undefined") return "plain";
@@ -134,7 +173,18 @@ export function Whiteboard({
   const selectDragRef = useRef<SelectDrag | null>(null);
   const [background, setBackground] = useState<BoardBackground>(readSavedBackground);
   const [color, setColor] = useState<string>(WHITEBOARD_COLORS[0]);
-  const [width, setWidth] = useState<number>(WIDTHS[1].value);
+  const [width, setWidth] = useState<number>(WIDTHS[2].value);
+  const [stamp, setStamp] = useState<StampId>("star");
+  const [stampSize, setStampSize] = useState<number>(STAMP_SIZES[1].value);
+  const [ownTheme, setOwnTheme] = useState<BoardTheme>(readSavedTheme);
+  const [lookOpen, setLookOpen] = useState(false);
+  const lookRef = useRef<HTMLDivElement>(null);
+  const systemDark = useSystemDark();
+  const activity = useOptionalActivity();
+  const classTheme = activity?.view.boardTheme;
+  const tutorTheme = classTheme && isBoardTheme(classTheme) ? classTheme : null;
+  const theme: BoardTheme = tutorTheme ?? ownTheme;
+  const surface = boardSurface(theme, systemDark);
   const [live, setLive] = useState<WhiteboardStroke | null>(null);
   const [large, setLarge] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
@@ -178,7 +228,7 @@ export function Whiteboard({
         )
       : pageStrokes;
     const render = () => {
-      paintBoard(canvas, shown, drawingRef.current, background);
+      paintBoard(canvas, shown, drawingRef.current, background, surface);
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       const rect = canvas.getBoundingClientRect();
@@ -210,7 +260,7 @@ export function Whiteboard({
     const observer = new ResizeObserver(render);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [activePage, background, live, pages, selectDrag, selectedIds]);
+  }, [activePage, background, live, pages, selectDrag, selectedIds, surface]);
 
   // A selection belongs to one page and to the select tool.
   useEffect(() => {
@@ -236,8 +286,39 @@ export function Whiteboard({
     }
   };
 
+  useEffect(() => {
+    if (!lookOpen) return;
+    const onDown = (event: PointerEvent) => {
+      if (lookRef.current && !lookRef.current.contains(event.target as Node)) setLookOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [lookOpen]);
+
+  /** Tutors set the board colour for the whole class; students choose their own unless the tutor has. */
+  const chooseTheme = (next: BoardTheme) => {
+    setOwnTheme(next);
+    try {
+      window.localStorage.setItem(THEME_KEY, next);
+    } catch {
+      /* Storage can be blocked; the choice still applies now. */
+    }
+    if (role === "tutor" && activity) {
+      void activity.act({ action: "board-theme", theme: next }).catch(() => {
+        toast.error("Could not change the board for everyone");
+      });
+    }
+  };
+
+  const releaseTheme = () => {
+    if (role !== "tutor" || !activity) return;
+    void activity.act({ action: "board-theme", theme: null }).catch(() => {
+      toast.error("Could not change the board for everyone");
+    });
+  };
+
   const downloadPage = async () => {
-    const file = await renderWhiteboardPagePng(pages[activePage] ?? [], background, activePage + 1);
+    const file = await renderWhiteboardPagePng(pages[activePage] ?? [], background, activePage + 1, surface);
     if (!file) return;
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
@@ -474,6 +555,21 @@ export function Whiteboard({
       onSelectDown(event);
       return;
     }
+    if (tool === "stamp") {
+      const placed: WhiteboardStroke = {
+        id: crypto.randomUUID(),
+        authorId,
+        tool: "stamp",
+        color: "#111827",
+        width: stampSize,
+        stamp,
+        points: [pointFromEvent(event)],
+      };
+      historyRef.current.push({ kind: "stroke", page: activePage, id: placed.id });
+      if (historyRef.current.length > 50) historyRef.current.shift();
+      void commit({ type: "stroke", page: activePage, stroke: placed });
+      return;
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     const stroke: WhiteboardStroke = {
       id: crypto.randomUUID(),
@@ -587,7 +683,7 @@ export function Whiteboard({
       )}
       aria-label="Shared whiteboard"
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50/90 px-2 py-2 backdrop-blur">
+      <div className="relative z-30 flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50/90 px-2 py-2 backdrop-blur">
         <div className="mr-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">
           <PenLine className="h-3.5 w-3.5" />
           Whiteboard
@@ -654,7 +750,43 @@ export function Whiteboard({
               </div>
             )}
 
-            {tool !== "eraser" && tool !== "select" && (
+            {tool === "stamp" && (
+              <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-stone-200 bg-white px-1.5 py-0.5 shadow-sm">
+                {STAMPS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={cn(
+                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg transition-transform hover:scale-110",
+                      stamp === option.id && "bg-primary/15 ring-2 ring-primary"
+                    )}
+                    onClick={() => setStamp(option.id)}
+                    aria-label={`${option.label} sticker`}
+                    aria-pressed={stamp === option.id}
+                    title={option.label}
+                  >
+                    <span aria-hidden>{option.emoji}</span>
+                  </button>
+                ))}
+                <span className="mx-1 h-5 w-px shrink-0 bg-stone-200" aria-hidden />
+                {STAMP_SIZES.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={cn(
+                      "h-7 shrink-0 rounded-full px-2 text-xs font-semibold text-stone-600 hover:bg-stone-100",
+                      stampSize === option.value && "bg-stone-200"
+                    )}
+                    onClick={() => setStampSize(option.value)}
+                    aria-pressed={stampSize === option.value}
+                  >
+                    {option.id.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {tool !== "eraser" && tool !== "select" && tool !== "stamp" && tool !== "rainbow" && (
               <div className="flex items-center gap-1 rounded-full border border-stone-200 bg-white px-1.5 py-1 shadow-sm">
                 {WHITEBOARD_COLORS.map((swatch) => (
                   <button
@@ -664,7 +796,7 @@ export function Whiteboard({
                       "h-5 w-5 rounded-full border border-black/10 transition-transform hover:scale-110",
                       color === swatch && "ring-2 ring-primary ring-offset-1"
                     )}
-                    style={{ backgroundColor: swatch }}
+                    style={{ backgroundColor: inkFor(swatch, surface) }}
                     onClick={() => setColor(swatch)}
                     aria-label={`Ink color ${swatch}`}
                     aria-pressed={color === swatch}
@@ -673,7 +805,7 @@ export function Whiteboard({
               </div>
             )}
 
-            {tool !== "eraser" && tool !== "select" && (
+            {tool !== "eraser" && tool !== "select" && tool !== "stamp" && (
               <div className="flex items-center gap-0.5 rounded-full border border-stone-200 bg-white p-0.5 shadow-sm">
                 {WIDTHS.map((option) => (
                   <button
@@ -686,13 +818,19 @@ export function Whiteboard({
                     onClick={() => setWidth(option.value)}
                     aria-label={`${option.label} stroke`}
                     aria-pressed={width === option.value}
+                    title={option.label}
                   >
                     <span
                       className="rounded-full"
                       style={{
-                        backgroundColor: color,
-                        width: option.id === "thin" ? 4 : option.id === "medium" ? 7 : 11,
-                        height: option.id === "thin" ? 4 : option.id === "medium" ? 7 : 11,
+                        background:
+                          tool === "rainbow"
+                            ? "linear-gradient(90deg,#ef4444,#f59e0b,#22c55e,#3b82f6,#a855f7)"
+                            : color === WHITEBOARD_COLORS[0]
+                              ? "#111827"
+                              : color,
+                        width: option.dot,
+                        height: option.dot,
                       }}
                     />
                   </button>
@@ -730,6 +868,97 @@ export function Whiteboard({
         )}
 
         <div className="ml-auto flex items-center gap-1">
+          {canManageBoard && <CelebrateButton compact className="h-8 w-8 rounded-full p-0 text-base" />}
+          <div className="relative" ref={lookRef}>
+            <button
+              type="button"
+              className="flex h-8 items-center gap-1.5 rounded-full border border-stone-200 bg-white pl-2 pr-2.5 text-xs text-stone-600 shadow-sm hover:bg-stone-50"
+              onClick={() => setLookOpen((open) => !open)}
+              aria-expanded={lookOpen}
+              aria-label="Board colour"
+              title="Board colour"
+            >
+              <Palette className="h-3.5 w-3.5" aria-hidden />
+              <span
+                className="h-4 w-4 rounded-full border border-black/15"
+                style={{ backgroundColor: surface.paper }}
+                aria-hidden
+              />
+            </button>
+            {lookOpen && (
+              <div className="absolute right-0 top-10 z-50 w-72 rounded-2xl border border-stone-200 bg-white p-3 text-stone-700 shadow-xl">
+                <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Board colour</p>
+                {role === "student" && tutorTheme ? (
+                  <p className="mt-2 text-sm text-stone-500">Your tutor picked the board colour for the class.</p>
+                ) : (
+                  <>
+                    <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1">
+                      {[
+                        { id: "system" as const, label: "System", icon: Monitor },
+                        { id: "white" as const, label: "Light", icon: Sun },
+                        { id: "dark" as const, label: "Dark", icon: Moon },
+                      ].map((option) => {
+                        const Icon = option.icon;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            className={cn(
+                              "flex items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium text-stone-600",
+                              theme === option.id && "bg-white text-stone-900 shadow-sm"
+                            )}
+                            onClick={() => chooseTheme(option.id)}
+                            aria-pressed={theme === option.id}
+                          >
+                            <Icon className="h-3.5 w-3.5" aria-hidden />
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-3 grid grid-cols-5 gap-2">
+                      {BOARD_SURFACES.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className={cn(
+                            "flex flex-col items-center gap-1 rounded-lg p-1 text-[10px] text-stone-500 hover:bg-stone-50",
+                            theme === option.id && "text-stone-900"
+                          )}
+                          onClick={() => chooseTheme(option.id)}
+                          aria-pressed={theme === option.id}
+                          title={option.label}
+                        >
+                          <span
+                            className={cn(
+                              "h-8 w-8 rounded-lg border border-black/10 shadow-inner",
+                              theme === option.id && "ring-2 ring-primary ring-offset-1"
+                            )}
+                            style={{ backgroundColor: option.paper }}
+                          />
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-xs text-stone-500">
+                      {role === "tutor"
+                        ? "Everyone in the class sees the colour you pick."
+                        : "Only you see this colour."}
+                    </p>
+                    {role === "tutor" && tutorTheme && (
+                      <button
+                        type="button"
+                        className="mt-1 text-xs font-medium text-primary hover:underline"
+                        onClick={releaseTheme}
+                      >
+                        Let students choose their own
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
           <label className="flex h-8 items-center gap-1 rounded-full border border-stone-200 bg-white pl-2 pr-1 text-xs text-stone-600 shadow-sm">
             <Grid3x3 className="h-3.5 w-3.5" aria-hidden />
             <span className="sr-only">Board background</span>
@@ -828,17 +1057,21 @@ export function Whiteboard({
         )}
       </div>
 
-      <div ref={scrollerRef} className="relative min-h-0 flex-1 overflow-y-auto bg-slate-100">
+      <div
+        ref={scrollerRef}
+        className="relative min-h-0 flex-1 overflow-y-auto"
+        style={{ backgroundColor: surface.paper }}
+      >
         <canvas
           ref={canvasRef}
           style={{ height: pageHeight }}
           className={cn(
-            "block w-full bg-white",
+            "block w-full",
             canDraw && "touch-none",
             canDraw && role === "tutor" && !large && "cursor-zoom-in",
             canDraw &&
               (role !== "tutor" || large) &&
-              (tool === "eraser" ? "cursor-cell" : tool === "select" ? (selectDrag?.kind === "move" ? "cursor-grabbing" : "cursor-default") : "cursor-crosshair"),
+              (tool === "eraser" ? "cursor-cell" : tool === "stamp" ? "cursor-copy" : tool === "select" ? (selectDrag?.kind === "move" ? "cursor-grabbing" : "cursor-default") : "cursor-crosshair"),
             !canDraw && "cursor-default"
           )}
           onPointerDown={onPointerDown}
@@ -871,7 +1104,12 @@ export function Whiteboard({
           </DialogContent>
         </Dialog>
         {strokes.length === 0 && !live && (
-          <p className="pointer-events-none absolute inset-x-0 top-6 px-4 text-center text-sm text-stone-400">
+          <p
+            className={cn(
+              "pointer-events-none absolute inset-x-0 top-6 px-4 text-center text-sm",
+              surface.dark ? "text-slate-400" : "text-stone-400"
+            )}
+          >
             {canDraw
               ? grantedDraw
                 ? "Draw or write your question. Everyone in this class can see it."

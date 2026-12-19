@@ -107,7 +107,7 @@ export function defaultLandingCms(): LandingCms {
           icon: "CreditCard",
           title: "Payments",
           description:
-            "Students pay per session or on a monthly plan. Tutors see payouts in one place.",
+            "Students pay per lesson with mobile money or card. Tutors are paid after each class.",
         },
         {
           icon: "Shield",

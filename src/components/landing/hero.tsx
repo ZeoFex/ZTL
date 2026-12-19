@@ -2,7 +2,7 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
-import { EduStage } from "@/components/landing/edu-stage";
+import { HeroClassArt } from "@/components/landing/step-art";
 import { ScheduleCard } from "@/components/landing/schedule-card";
 import { Button } from "@/components/ui/button";
 import type { CmsHero } from "@/lib/cms-types";
@@ -50,9 +50,8 @@ export function Hero({ content }: { content: CmsHero }) {
               animate={{ opacity: 1, y: 0 }}
               transition={reduce ? { duration: 0 } : { duration: 0.8, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
             >
-              <EduStage
-                kind="academy"
-                label="Floating books, a graduation cap, geometric shapes, and a molecule"
+              <HeroClassArt
+                label="A live lesson: the tutor on video, maths on the whiteboard, students raising hands, a quiz and stars"
                 className="h-[min(42vh,340px)] min-h-[260px] sm:h-[min(52vh,520px)] sm:min-h-[340px]"
               />
             </motion.div>

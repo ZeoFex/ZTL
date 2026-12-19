@@ -61,6 +61,10 @@ export type ActivityState = {
   pick: ActivityPick | null;
   buzzer: ActivityBuzzer | null;
   stars: Record<string, { name: string; count: number }>;
+  /** Board colour the tutor chose for everyone; null lets each person choose. */
+  boardTheme: string | null;
+  /** The last celebration (confetti) the tutor sent. */
+  celebrate: { id: string; at: number } | null;
 };
 
 export type ActivityAction =
@@ -91,7 +95,9 @@ export type ActivityAction =
   | ({ type: "buzzer-press" } & RaisedHand)
   | { type: "buzzer-close" }
   | { type: "buzzer-clear" }
-  | ({ type: "star"; delta: 1 | -1 } & ActivityPerson);
+  | ({ type: "star"; delta: 1 | -1 } & ActivityPerson)
+  | { type: "board-theme"; theme: string | null }
+  | { type: "celebrate"; id: string; at: number };
 
 export function emptyActivity(): ActivityState {
   return {
@@ -102,6 +108,8 @@ export function emptyActivity(): ActivityState {
     pick: null,
     buzzer: null,
     stars: {},
+    boardTheme: null,
+    celebrate: null,
   };
 }
 
@@ -261,6 +269,10 @@ export function reduceActivity(state: ActivityState, action: ActivityAction): Ac
       return state.buzzer?.open ? { ...state, buzzer: { ...state.buzzer, open: false } } : state;
     case "buzzer-clear":
       return state.buzzer ? { ...state, buzzer: null } : state;
+    case "board-theme":
+      return { ...state, boardTheme: action.theme };
+    case "celebrate":
+      return { ...state, celebrate: { id: action.id, at: action.at } };
     case "star": {
       const current = state.stars[action.identity]?.count ?? 0;
       const count = Math.min(MAX_STARS_PER_STUDENT, Math.max(0, current + action.delta));
@@ -293,6 +305,11 @@ export function normalizeActivity(value: unknown): ActivityState {
         ? { ...raw.buzzer, presses: Array.isArray(raw.buzzer.presses) ? raw.buzzer.presses : [] }
         : null,
     stars: raw.stars && typeof raw.stars === "object" ? raw.stars : {},
+    boardTheme: typeof raw.boardTheme === "string" ? raw.boardTheme : null,
+    celebrate:
+      raw.celebrate && typeof raw.celebrate.id === "string" && typeof raw.celebrate.at === "number"
+        ? raw.celebrate
+        : null,
   };
 }
 
@@ -357,5 +374,7 @@ export function viewActivity(
     pick: state.pick,
     buzzer: state.buzzer,
     stars: state.stars,
+    boardTheme: state.boardTheme,
+    celebrate: state.celebrate,
   };
 }

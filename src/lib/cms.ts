@@ -1,3 +1,4 @@
+import { BRAND_NAME } from "@/lib/brand";
 import type {
   CmsHero,
   CmsHowItWorks,
@@ -166,6 +167,15 @@ function mergeLanding(partial: Partial<LandingCms> | null): LandingCms {
   };
 }
 
+/** Text saved before the rename still says Zeolive; show the current name instead. */
+function rebrand(content: LandingCms): LandingCms {
+  const json = JSON.stringify(content);
+  if (!/zeolive/i.test(json)) return content;
+  // Keep web addresses (zeolive.zeofex.com) working; only rename words in the text.
+  const renamed = json.replace(/(?<![./@-])\bZeolive\b(?![.-]\w)/gi, BRAND_NAME);
+  return JSON.parse(renamed) as LandingCms;
+}
+
 export async function getLandingCms(): Promise<LandingCms> {
   if (!prisma.cmsEntry) {
     return defaultLandingCms();
@@ -178,7 +188,7 @@ export async function getLandingCms(): Promise<LandingCms> {
     if (!row?.value || typeof row.value !== "object") {
       return defaultLandingCms();
     }
-    return mergeLanding(row.value as Partial<LandingCms>);
+    return rebrand(mergeLanding(row.value as Partial<LandingCms>));
   } catch {
     return defaultLandingCms();
   }
