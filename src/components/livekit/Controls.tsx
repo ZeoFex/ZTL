@@ -24,6 +24,7 @@ import {
   Users,
   Video,
   VideoOff,
+  Presentation,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -57,6 +58,8 @@ interface ControlsProps {
   onToggleParticipants: () => void;
   showWhiteboard?: boolean;
   onToggleWhiteboard?: () => void;
+  presenting?: boolean;
+  onPresent?: () => void;
   containerRef?: React.RefObject<HTMLElement | null>;
   className?: string;
   roomId: string;
@@ -99,6 +102,8 @@ export function Controls({
   onToggleParticipants,
   showWhiteboard,
   onToggleWhiteboard,
+  presenting,
+  onPresent,
   containerRef,
   className,
   roomId,
@@ -347,6 +352,19 @@ export function Controls({
     });
   }
 
+  if (onPresent) {
+    moreItems.push({
+      key: "present",
+      label: presenting ? "Change file" : "Present a file",
+      pressed: presenting,
+      icon: <Presentation className="h-5 w-5" />,
+      onClick: () => {
+        closeMore();
+        onPresent();
+      },
+    });
+  }
+
   if (role === "tutor") {
     moreItems.push({
       key: "tools",
@@ -562,6 +580,21 @@ export function Controls({
           aria-pressed={showWhiteboard}
         >
           <PenLine className="h-5 w-5" />
+        </Button>
+      )}
+
+      {onPresent && (
+        <Button
+          type="button"
+          size="icon"
+          variant={presenting ? "default" : "secondary"}
+          className="hidden h-11 w-11 shrink-0 rounded-full sm:h-12 sm:w-12 md:inline-flex"
+          onClick={onPresent}
+          aria-label={presenting ? "Present a different file" : "Present a file to the class"}
+          aria-pressed={presenting}
+          title={presenting ? "Present a different file" : "Present a file"}
+        >
+          <Presentation className="h-5 w-5" />
         </Button>
       )}
 

@@ -9,6 +9,7 @@ import { Classroom, type ClassroomSessionInfo } from "@/components/livekit/Class
 import { BRAND_NAME } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { useLiveKitToken } from "@/hooks/useLiveKitToken";
+import { rememberClassPass } from "@/lib/classroom-pass-client";
 import { dashboardForRole } from "@/lib/routes";
 
 type PageState =
@@ -80,6 +81,7 @@ export default function ClassroomPage() {
         }
 
         if (!cancelled) {
+          rememberClassPass(roomId, typeof json.pass === "string" ? json.pass : null);
           setPageState({
             status: "ready",
             session: {

@@ -105,3 +105,30 @@ test("stars never go below zero; normalize survives junk", () => {
   assert.deepEqual(normalizeActivity("nope"), emptyActivity());
   assert.equal(normalizeActivity({ poll: { id: 1 } }).poll, null);
 });
+
+test("present: open, follow pages, clamp, switch file, close", () => {
+  let state = reduceActivity(emptyActivity(), {
+    type: "present-open",
+    materialId: "m1",
+    name: "Algebra slides",
+    kind: "pdf",
+    at: 1,
+  });
+  assert.equal(state.present?.page, 1);
+  assert.equal(state.present?.pages, null);
+  state = reduceActivity(state, { type: "present-page", page: 4 });
+  assert.equal(state.present?.page, 4);
+  state = reduceActivity(state, { type: "present-pages", materialId: "m1", pages: 3 });
+  assert.equal(state.present?.pages, 3);
+  assert.equal(state.present?.page, 3);
+  state = reduceActivity(state, { type: "present-page", page: 9 });
+  assert.equal(state.present?.page, 3);
+  // A page count for an older file is ignored.
+  assert.equal(reduceActivity(state, { type: "present-pages", materialId: "old", pages: 10 }), state);
+  state = reduceActivity(state, { type: "present-open", materialId: "m2", name: "Map", kind: "image", at: 2 });
+  assert.deepEqual([state.present?.materialId, state.present?.page, state.present?.pages], ["m2", 1, 1]);
+  state = reduceActivity(state, { type: "present-close" });
+  assert.equal(state.present, null);
+  assert.equal(reduceActivity(state, { type: "present-page", page: 2 }), state);
+  assert.equal(normalizeActivity({ present: { materialId: 5 } }).present, null);
+});

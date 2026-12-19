@@ -69,6 +69,7 @@ const EMPTY_VIEW: ActivityView = {
   stars: {},
   boardTheme: null,
   celebrate: null,
+  present: null,
 };
 
 const ActivityContext = createContext<ActivityContextValue | null>(null);
@@ -142,6 +143,7 @@ export function ActivityProvider({
         stars: json.stars ?? {},
         boardTheme: json.boardTheme ?? null,
         celebrate: json.celebrate ?? null,
+        present: json.present ?? null,
       });
     },
     []

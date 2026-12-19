@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { classAuth, signClassPass } from "@/lib/classroom-pass";
 import { markSessionCompleted, participantDisplayName } from "@/lib/classroom-access";
 import { closeLiveKitRoom } from "@/lib/livekit-room-admin";
 import { resolveClassroomActor } from "@/lib/classroom-connection";
@@ -20,8 +20,18 @@ export async function GET(
 
   const { actor } = resolved;
   const tutoringSession = actor.session;
+  // Signed-in people get a pass so this tab stays this account (see classroom-pass.ts).
+  const pass = actor.guest
+    ? null
+    : signClassPass({
+        roomId,
+        userId: actor.identity,
+        role: (await classAuth(request, roomId))?.user.role ?? "STUDENT",
+        name: actor.name,
+      });
 
   return NextResponse.json({
+    pass,
     roomId: tutoringSession.roomId,
     title: tutoringSession.title,
     subject: tutoringSession.subject,
@@ -48,7 +58,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ roomId: string }> }
 ) {
-  const session = await auth();
+  const session = await classAuth(request, (await params).roomId);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

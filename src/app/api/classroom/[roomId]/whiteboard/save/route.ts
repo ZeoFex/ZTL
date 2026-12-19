@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { classAuth } from "@/lib/classroom-pass";
 import { verifyClassroomAccess } from "@/lib/classroom-access";
 import { saveSessionWhiteboard } from "@/lib/study-materials";
 import { saveStudyMaterialFile } from "@/lib/upload-document";
@@ -10,7 +10,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ roomId: string }> }
 ) {
-  const session = await auth();
+  const session = await classAuth(request, (await params).roomId);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
