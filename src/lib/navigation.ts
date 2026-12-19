@@ -12,7 +12,8 @@ export type NavIconName =
   | "bar-chart"
   | "flag"
   | "clipboard-list"
-  | "video";
+  | "video"
+  | "library";
 
 export interface NavItemConfig {
   href: string;
@@ -31,6 +32,7 @@ export const studentNav: NavItemConfig[] = [
   { href: "/student/payments", label: "Payments", icon: "credit-card" },
   { href: "/student/messages", label: "Messages", icon: "message-square" },
   { href: "/student/materials", label: "Materials", icon: "file-text" },
+  { href: "/student/library", label: "ZTL Library", icon: "library" },
   { href: "/student/lectures", label: "Lectures", icon: "video" },
   { href: "/student/recordings", label: "Recordings", icon: "video" },
   { href: "/student/settings", label: "Settings", icon: "settings" },
@@ -46,6 +48,7 @@ export const tutorNav: NavItemConfig[] = [
   { href: "/tutor/earnings", label: "Earnings", icon: "wallet" },
   { href: "/tutor/availability", label: "Availability", icon: "calendar" },
   { href: "/tutor/materials", label: "Materials", icon: "file-text" },
+  { href: "/tutor/library", label: "ZTL Library", icon: "library" },
   { href: "/tutor/lectures", label: "Lectures", icon: "video" },
   { href: "/tutor/recordings", label: "Recordings", icon: "video" },
   { href: "/tutor/settings", label: "Settings", icon: "settings" },
@@ -58,6 +61,7 @@ export const adminNav: NavItemConfig[] = [
   { href: "/admin/verification", label: "Verification", icon: "shield" },
   { href: "/admin/recordings", label: "Recordings", icon: "video" },
   { href: "/admin/programmes", label: "Programmes", icon: "book-open" },
+  { href: "/admin/library", label: "ZTL Library", icon: "library" },
   { href: "/admin/payments", label: "Payments", icon: "credit-card" },
   { href: "/admin/class-size", label: "Class size", icon: "users" },
   { href: "/admin/class-reports", label: "Class reports", icon: "flag" },

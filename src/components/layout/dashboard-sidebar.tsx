@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Library,
   BarChart3,
   BookOpen,
   Calendar,
@@ -43,6 +44,7 @@ const navIcons: Record<NavIconName, LucideIcon> = {
   "bar-chart": BarChart3,
   "clipboard-list": ClipboardList,
   video: Video,
+  library: Library,
   flag: Flag,
 };
 
