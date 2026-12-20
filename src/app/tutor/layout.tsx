@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportProblemButton } from "@/components/monitoring/report-problem-button";
 import { usePathname } from "next/navigation";
 import { TutorShell } from "@/components/layout/tutor-shell";
 import { TutorOnboardingGuard } from "@/components/tutor/tutor-onboarding-guard";
@@ -19,6 +20,7 @@ export default function TutorLayout({
   return (
     <TutorShell>
       <TutorOnboardingGuard>{children}</TutorOnboardingGuard>
+      <ReportProblemButton />
     </TutorShell>
   );
 }
