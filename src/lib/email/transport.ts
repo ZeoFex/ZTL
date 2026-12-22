@@ -1,5 +1,11 @@
 import nodemailer from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
+import { BRAND_EMAIL } from "@/lib/brand";
+
+/** Where replies to any ZTL email go. Sending still uses the SMTP mailbox. */
+export function getReplyTo() {
+  return (process.env.EMAIL_REPLY_TO ?? "").trim() || BRAND_EMAIL;
+}
 
 export type EmailChannel = "welcome" | "support";
 
@@ -147,6 +153,7 @@ export async function sendEmail(params: {
 
   await transport.sendMail({
     from,
+    replyTo: getReplyTo(),
     to: params.to,
     subject: params.subject,
     text: params.text,

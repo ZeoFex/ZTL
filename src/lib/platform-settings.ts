@@ -7,6 +7,7 @@ import {
   defaultPlatformSettings,
   PLATFORM_SETTINGS_KEY,
 } from "@/lib/platform-settings-types";
+import { LEGACY_SUPPORT_EMAILS } from "@/lib/brand";
 import { prisma } from "@/lib/prisma";
 
 export { defaultPlatformSettings };
@@ -17,9 +18,11 @@ function mergeSettings(partial: Partial<PlatformSettings> | null): PlatformSetti
   return {
     ...defaults,
     ...partial,
-    supportEmail: partial.supportEmail?.trim()
-      ? partial.supportEmail.trim()
-      : defaults.supportEmail,
+    supportEmail:
+      partial.supportEmail?.trim() &&
+      !LEGACY_SUPPORT_EMAILS.includes(partial.supportEmail.trim().toLowerCase())
+        ? partial.supportEmail.trim()
+        : defaults.supportEmail,
     sessionJoinEarlyMinutes: clampMinutes(
       partial.sessionJoinEarlyMinutes ?? defaults.sessionJoinEarlyMinutes
     ),
