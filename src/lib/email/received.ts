@@ -27,7 +27,7 @@ function content(item: Received): { subject: string; lines: string[] } {
         subject: "We received your report",
         lines: [
           `Thank you for telling us. We received your report about ${item.targetName} in ${item.className}.`,
-          "A member of the ZTL team will look into it, usually within one working day. We do not tell the person you reported who sent it.",
+          "Someone from our team will look into it and get back to you as soon as possible. We do not tell the person you reported who sent it.",
           "If you or someone else is in danger right now, call the police on 191 or the emergency line 112.",
         ],
       };
@@ -37,8 +37,8 @@ function content(item: Received): { subject: string; lines: string[] } {
         lines: [
           "Thank you for applying to teach on ZTL. We received your verification documents.",
           item.awaitingRecommendation
-            ? "We have asked your recommender for their reference. Once it arrives, our team checks your application, usually within 3 working days, and we will email you as soon as there is a decision."
-            : "Our team checks every tutor before they can take classes. This usually takes up to 3 working days, and we will email you as soon as there is a decision.",
+            ? "We have asked your recommender for their reference. Once it arrives, our team will check your application and get back to you as soon as possible."
+            : "Our team checks every tutor before they can take classes. Someone from our team will get back to you as soon as possible.",
         ],
       };
     case "recording-download":
