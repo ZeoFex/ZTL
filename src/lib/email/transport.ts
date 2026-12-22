@@ -7,6 +7,15 @@ export function getReplyTo() {
   return (process.env.EMAIL_REPLY_TO ?? "").trim() || BRAND_EMAIL;
 }
 
+/**
+ * Sender for emails people are invited to answer (the "we received it" ones):
+ * the support address itself, so a reply is natural. Needs "Send mail as"
+ * support@zeofex.com on the sending Google mailbox.
+ */
+export function getSupportFrom() {
+  return (process.env.EMAIL_SUPPORT_FROM ?? "").trim() || `ZTL Support <${getReplyTo()}>`;
+}
+
 export type EmailChannel = "welcome" | "support";
 
 /** Automatic emails come from noreply@zeofex.com; replies go to support (see getReplyTo). */
@@ -141,10 +150,12 @@ export async function sendEmail(params: {
   /** welcome = account/login; support = bookings, recovery, ops */
   channel?: EmailChannel;
   attachments?: { filename: string; content: string; contentType: string }[];
+  /** Override the sender, e.g. getSupportFrom() for emails meant to be answered. */
+  from?: string;
 }) {
   const channel = params.channel ?? "support";
   const transport = createTransport(channel);
-  const from = getEmailFrom(channel);
+  const from = params.from ?? getEmailFrom(channel);
 
   if (!transport) {
     console.warn(

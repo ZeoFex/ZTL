@@ -1,5 +1,5 @@
 import { BRAND_EMAIL } from "@/lib/brand";
-import { sendEmail } from "@/lib/email/transport";
+import { getSupportFrom, sendEmail } from "@/lib/email/transport";
 
 /**
  * "We received it" emails: sent automatically when someone sends ZTL
@@ -85,7 +85,7 @@ export async function sendReceivedEmail(params: { to: string | null | undefined;
   if (!params.to) return;
   const email = buildReceivedEmail(params);
   try {
-    await sendEmail({ channel: "support", to: params.to, subject: email.subject, text: email.text, html: email.html });
+    await sendEmail({ channel: "support", from: getSupportFrom(), to: params.to, subject: email.subject, text: email.text, html: email.html });
   } catch (error) {
     console.error("[ZTL email] received-confirmation failed", params.item.kind, error);
   }

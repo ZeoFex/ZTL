@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildReceivedEmail } from "./received";
-import { getEmailFrom, getReplyTo } from "./transport";
+import { getEmailFrom, getReplyTo, getSupportFrom } from "./transport";
 
 test("received emails say what came in and where to get help", () => {
   const report = buildReceivedEmail({ name: "Ama", item: { kind: "report", targetName: "Guest 2", className: "Maths" } });
@@ -31,6 +31,8 @@ test("emails come from noreply and replies go to support", () => {
   delete process.env.EMAIL_REPLY_TO;
   assert.equal(getEmailFrom("support"), "ZTL <noreply@zeofex.com>");
   assert.equal(getReplyTo(), "support@zeofex.com");
+  delete process.env.EMAIL_SUPPORT_FROM;
+  assert.equal(getSupportFrom(), "ZTL Support <support@zeofex.com>");
   process.env.EMAIL_REPLY_TO = "help@zeofex.com";
   assert.equal(getReplyTo(), "help@zeofex.com");
   for (const [key, value] of Object.entries({ SMTP_FROM: saved.from, EMAIL_REPLY_TO: saved.reply, SMTP_FROM_SUPPORT: saved.sfrom })) {
