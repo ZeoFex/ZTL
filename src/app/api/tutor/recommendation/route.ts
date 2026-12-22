@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { auth } from "@/auth";
 import { sendRecommendationEmail } from "@/lib/email/recommendation";
+import { sendReceivedEmail } from "@/lib/email/received";
 import { prisma } from "@/lib/prisma";
 import { buildDisplayName } from "@/lib/user-name";
 import { tutorRecommendationRequestSchema } from "@/lib/validations/registration";
@@ -95,6 +96,12 @@ export async function POST(request: Request) {
         verificationStatus: "AWAITING_RECOMMENDATION",
         onboardingComplete: true,
       },
+    });
+
+    await sendReceivedEmail({
+      to: session.user.email,
+      name: session.user.name,
+      item: { kind: "tutor-documents", awaitingRecommendation: true },
     });
 
     return NextResponse.json({
