@@ -38,12 +38,13 @@ export function ZtlMarkSvg({
   inverted?: boolean;
   title?: string;
 }) {
-  const ink = inverted ? "#F1F5F9" : ZTL_MARK.ink;
+  // Dark cap on light pages, white cap in dark mode (owner asked 2026-12-23).
+  const ink = inverted ? "#F1F5F9" : "currentColor";
   const maskId = useId().replace(/:/g, "");
   return (
     <svg
       viewBox={ZTL_MARK.viewBox}
-      className={className}
+      className={cn(!inverted && "text-[#161616] dark:text-white", className)}
       role={title ? "img" : undefined}
       aria-hidden={title ? undefined : true}
     >

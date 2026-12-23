@@ -98,9 +98,10 @@ export function zonedSlot(date: Date, timeZone: string) {
 
 export function formatSlotLabel(minutes: number) {
   const hour24 = Math.floor(minutes / 60);
+  const minute = minutes % 60;
   const period = hour24 < 12 ? "AM" : "PM";
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${hour12}:00 ${period}`;
+  return `${hour12}:${String(minute).padStart(2, "0")} ${period}`;
 }
 
 export function slotIsOpen(instant: Date, tutorTimeZone: string, open: OpenSlot[]) {
@@ -212,6 +213,35 @@ export function isDueForReminder(scheduledAt: Date, reminderSentAt: Date | null,
 
 export function isValidSlotMinute(minutes: number) {
   return Number.isInteger(minutes) && minutes >= 0 && minutes <= 23 * 60 && minutes % 60 === 0;
+}
+
+/**
+ * Owner asked 2026-12-23: tutors pick any start time (hour, minutes, AM/PM),
+ * not only whole hours. Any 5-minute step in the day is allowed.
+ */
+export const START_MINUTE_STEP = 5;
+
+export function isValidStartMinute(minutes: number) {
+  return (
+    Number.isInteger(minutes) && minutes >= 0 && minutes < 24 * 60 && minutes % START_MINUTE_STEP === 0
+  );
+}
+
+/** Classes last at least an hour, so open times on one day must be an hour apart. */
+export const MIN_GAP_MINUTES = 60;
+
+export function startsTooClose(minutesList: number[]) {
+  const sorted = [...minutesList].sort((a, b) => a - b);
+  for (let i = 1; i < sorted.length; i += 1) {
+    if (sorted[i] - sorted[i - 1] < MIN_GAP_MINUTES) return [sorted[i - 1], sorted[i]] as const;
+  }
+  return null;
+}
+
+/** 12-hour clock pick (hour 1-12, minute, AM/PM) to minutes from midnight. */
+export function minutesFromClock(hour12: number, minute: number, period: "AM" | "PM") {
+  const hour24 = (hour12 % 12) + (period === "PM" ? 12 : 0);
+  return hour24 * 60 + minute;
 }
 
 /* ── Dated open hours (picked on the tutor's calendar) ─────────────────── */

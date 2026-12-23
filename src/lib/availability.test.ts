@@ -165,3 +165,17 @@ test("default hours are picked by weekday", async () => {
   assert.equal(isValidDateString("2026-02-30"), false);
   assert.equal(isValidDateString("2026-12-28"), true);
 });
+
+test("tutors can pick any 5-minute start time with AM or PM", async () => {
+  const { minutesFromClock, isValidStartMinute, startsTooClose, formatSlotLabel } = await import("./availability");
+  assert.equal(minutesFromClock(12, 0, "AM"), 0);
+  assert.equal(minutesFromClock(12, 30, "PM"), 12 * 60 + 30);
+  assert.equal(minutesFromClock(7, 45, "PM"), 19 * 60 + 45);
+  assert.equal(formatSlotLabel(19 * 60 + 45), "7:45 PM");
+  assert.equal(formatSlotLabel(0), "12:00 AM");
+  assert.ok(isValidStartMinute(19 * 60 + 45));
+  assert.ok(!isValidStartMinute(19 * 60 + 47));
+  assert.ok(!isValidStartMinute(24 * 60));
+  assert.deepEqual(startsTooClose([600, 630]), [600, 630]);
+  assert.equal(startsTooClose([600, 660, 780]), null);
+});

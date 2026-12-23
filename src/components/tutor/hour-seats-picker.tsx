@@ -1,14 +1,25 @@
 "use client";
 
+import { Plus, X } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { formatSlotLabel } from "@/lib/availability";
+import {
+  formatSlotLabel,
+  MIN_GAP_MINUTES,
+  minutesFromClock,
+  START_MINUTE_STEP,
+} from "@/lib/availability";
 import { BOOKING_TIME_SLOTS } from "@/lib/constants/time-slots";
 import { cn } from "@/lib/utils";
 
 export type PickedHour = { minutes: number; seats: number };
 
+const CLOCK_HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
+const CLOCK_MINUTES = Array.from({ length: 60 / START_MINUTE_STEP }, (_, i) => i * START_MINUTE_STEP);
+
 /**
- * 24 hour buttons plus "who can book each hour" (1-on-1 or a group with seats).
+ * 24 hour buttons, a "pick any time" clock (hour, minutes, AM/PM), and
+ * "who can book each hour" (1-on-1 or a group with seats).
  * Used for calendar days and for the default weekly hours.
  */
 export function HourSeatsPicker(props: {
@@ -23,10 +34,30 @@ export function HourSeatsPicker(props: {
   const seatsFor = (minutes: number) => value.find((hour) => hour.minutes === minutes)?.seats ?? 1;
   const groupDefault = Math.max(2, Math.min(5, classSize));
 
-  const toggle = (minutes: number) => {
-    if (selected.has(minutes)) onChange(value.filter((hour) => hour.minutes !== minutes));
-    else onChange([...value, { minutes, seats: 1 }].sort((a, b) => a.minutes - b.minutes));
+  const [clockHour, setClockHour] = useState(7);
+  const [clockMinute, setClockMinute] = useState(30);
+  const [clockPeriod, setClockPeriod] = useState<"AM" | "PM">("PM");
+  const [clash, setClash] = useState<string | null>(null);
+
+  const remove = (minutes: number) => {
+    setClash(null);
+    onChange(value.filter((hour) => hour.minutes !== minutes));
   };
+  /** Adds a start time unless it overlaps another (classes last an hour). */
+  const add = (minutes: number) => {
+    const near = value.find((hour) => Math.abs(hour.minutes - minutes) < MIN_GAP_MINUTES);
+    if (near) {
+      setClash(
+        near.minutes === minutes
+          ? `${formatSlotLabel(minutes)} is already open.`
+          : `${formatSlotLabel(minutes)} overlaps ${formatSlotLabel(near.minutes)}. Open times must be at least an hour apart.`
+      );
+      return;
+    }
+    setClash(null);
+    onChange([...value, { minutes, seats: 1 }].sort((a, b) => a.minutes - b.minutes));
+  };
+  const toggle = (minutes: number) => (selected.has(minutes) ? remove(minutes) : add(minutes));
   const setSeats = (minutesList: number[], seats: number) =>
     onChange(
       value.map((hour) => (minutesList.includes(hour.minutes) ? { ...hour, seats } : hour))
@@ -64,6 +95,63 @@ export function HourSeatsPicker(props: {
             </Button>
           );
         })}
+      </div>
+
+      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+        <p className="text-sm font-semibold text-slate-900">Or pick any time</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Hour"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"
+            value={clockHour}
+            onChange={(event) => setClockHour(Number(event.target.value))}
+          >
+            {CLOCK_HOURS.map((hour) => (
+              <option key={hour} value={hour}>
+                {hour}
+              </option>
+            ))}
+          </select>
+          <span className="text-sm font-semibold text-slate-500">:</span>
+          <select
+            aria-label="Minutes"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"
+            value={clockMinute}
+            onChange={(event) => setClockMinute(Number(event.target.value))}
+          >
+            {CLOCK_MINUTES.map((minute) => (
+              <option key={minute} value={minute}>
+                {String(minute).padStart(2, "0")}
+              </option>
+            ))}
+          </select>
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="AM or PM">
+            {(["AM", "PM"] as const).map((period) => (
+              <button
+                key={period}
+                type="button"
+                aria-pressed={clockPeriod === period}
+                className={cn(
+                  "rounded-md px-3 py-1 text-xs font-semibold",
+                  clockPeriod === period ? "bg-[#0071E3] text-white" : "text-slate-600"
+                )}
+                onClick={() => setClockPeriod(period)}
+              >
+                {period}
+              </button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            className="tutor-gradient-btn rounded-lg"
+            onClick={() => add(minutesFromClock(clockHour, clockMinute, clockPeriod))}
+          >
+            <Plus className="mr-1 h-4 w-4" />
+            Add {formatSlotLabel(minutesFromClock(clockHour, clockMinute, clockPeriod))}
+          </Button>
+        </div>
+        {clash ? <p className="mt-2 text-xs font-medium text-amber-700">{clash}</p> : null}
       </div>
 
       {value.length > 0 ? (
@@ -149,7 +237,16 @@ export function HourSeatsPicker(props: {
                   )}
                   {props.booked?.has(minutes) ? (
                     <span className="text-xs font-semibold text-emerald-600">A student has booked this hour</span>
-                  ) : null}
+                  ) : (
+                    <button
+                      type="button"
+                      className="ml-auto rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      aria-label={`Remove ${formatSlotLabel(minutes)}`}
+                      onClick={() => remove(minutes)}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
                 </li>
               );
             })}

@@ -4,7 +4,7 @@ import {
   datesWithOpenHours,
   isKnownTimeZone,
   isSeatFull,
-  isValidSlotMinute,
+  isValidStartMinute,
   listDatedSlotsForDate,
   type OpenSlot,
 } from "@/lib/availability";
@@ -179,7 +179,7 @@ export function normalizeAvailabilitySlots(slots: OpenSlot[]) {
     if (!Number.isInteger(slot.dayOfWeek) || slot.dayOfWeek < 0 || slot.dayOfWeek > 6) {
       return null;
     }
-    if (!isValidSlotMinute(slot.minutes)) return null;
+    if (!isValidStartMinute(slot.minutes)) return null;
     const seats = slot.seats ?? 1;
     if (!Number.isInteger(seats) || seats < 1) return null;
     const key = `${slot.dayOfWeek}:${slot.minutes}`;
