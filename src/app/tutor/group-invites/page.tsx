@@ -18,16 +18,42 @@ type Invite = {
   durationMinutes: number;
   status: string;
   sessionId: string | null;
+  suggestedPriceGhs: number;
+  counterPrice: number | null;
+  counterNote: string | null;
+  priceTotal: number | null;
+  shareAmount: number | null;
+  shareCount: number | null;
+  paidCount: number;
 };
+
+const cedis = (pesewas: number) =>
+  new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" }).format(pesewas / 100);
 
 export default function TutorGroupInvitesPage() {
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [paymentsOn, setPaymentsOn] = useState(false);
+  // Price per invite, in cedis, as typed.
+  const [prices, setPrices] = useState<Record<string, string>>({});
 
   const load = useCallback(() => {
     fetch("/api/tutor/group-invites", { credentials: "same-origin" })
       .then((response) => response.json())
-      .then((json) => setInvites(json.invites ?? []))
+      .then((json) => {
+        const list: Invite[] = json.invites ?? [];
+        setInvites(list);
+        setPaymentsOn(json.paymentsOn === true);
+        setPrices((current) => {
+          const next = { ...current };
+          for (const invite of list) {
+            if (next[invite.id] !== undefined) continue;
+            const start = invite.counterPrice ? invite.counterPrice / 100 : invite.suggestedPriceGhs;
+            next[invite.id] = start > 0 ? String(start) : "0";
+          }
+          return next;
+        });
+      })
       .catch(() => setInvites([]));
   }, []);
 
@@ -42,11 +68,20 @@ export default function TutorGroupInvitesPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ action }),
+        body: JSON.stringify(
+          action === "accept" && paymentsOn ? { action, priceGhs: Number(prices[id] || 0) } : { action }
+        ),
       });
       const json = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(json.error ?? "Could not answer the invite");
-      toast.success(action === "accept" ? "Accepted. The class is booked for every member." : "Declined");
+      const priced = action === "accept" && paymentsOn && Number(prices[id] || 0) > 0;
+      toast.success(
+        action === "decline"
+          ? "Declined"
+          : priced
+            ? "Accepted. Each member joins once they pay their share."
+            : "Accepted. The class is booked for every member."
+      );
       load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not answer the invite");
@@ -62,7 +97,7 @@ export default function TutorGroupInvitesPage() {
     <>
       <TutorPageHeader
         title="Group invites"
-        description="Study groups that asked you to teach them. Accepting books one class for every member."
+        description="Study groups that asked you to teach them. Set a price for the whole class: the members split it, and each one joins once they pay their share."
       />
       {invites === null ? (
         <p className="text-sm text-slate-500">Loading…</p>
@@ -84,6 +119,33 @@ export default function TutorGroupInvitesPage() {
                         invited by {invite.invitedBy}
                       </p>
                       {invite.message && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{invite.message}</p>}
+                      {invite.counterPrice ? (
+                        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                          The group asked for {cedis(invite.counterPrice)} for the whole class.
+                          {invite.counterNote ? ` "${invite.counterNote}"` : ""}
+                        </p>
+                      ) : null}
+                      {paymentsOn ? (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                          <label htmlFor={`price-${invite.id}`}>Price for the whole class, GH₵</label>
+                          <input
+                            id={`price-${invite.id}`}
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            className="h-9 w-28 rounded-lg border border-slate-200 px-2 text-sm"
+                            value={prices[invite.id] ?? ""}
+                            onChange={(event) =>
+                              setPrices((current) => ({ ...current, [invite.id]: event.target.value }))
+                            }
+                          />
+                          <span className="text-xs text-slate-500">
+                            {Number(prices[invite.id] || 0) > 0
+                              ? `About ${cedis(Math.ceil((Number(prices[invite.id]) * 100) / Math.max(1, invite.memberCount)))} each for ${invite.memberCount} students, before ZTL's fee and commission. 0 = free.`
+                              : "Free class: every member is booked straight away."}
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
                     <div className="flex gap-2">
                       <Button className="rounded-xl" disabled={busy !== null} onClick={() => void answer(invite.id, "accept")}>
@@ -109,6 +171,11 @@ export default function TutorGroupInvitesPage() {
                     </span>
                     <span className="flex items-center gap-3 text-xs text-slate-500">
                       {invite.status === "ACCEPTED" ? "Accepted" : "Declined"}
+                      {invite.status === "ACCEPTED" && invite.priceTotal ? (
+                        <span>
+                          {cedis(invite.priceTotal)} · {invite.paidCount} of {invite.shareCount ?? invite.memberCount} paid
+                        </span>
+                      ) : null}
                       {invite.sessionId && (
                         <Link href={`/tutor/sessions/${invite.sessionId}`} className="font-medium text-blue-600">
                           Open class

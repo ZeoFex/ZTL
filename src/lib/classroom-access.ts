@@ -128,8 +128,9 @@ export async function verifyClassroomAccess(
   }
 
   let participantRole: ClassroomParticipantRole | undefined;
+  // In a paid group class only members who paid their share (participants) get in.
   const groupMember =
-    session.studyGroupId && userId !== session.tutorId
+    session.studyGroupId && !session.paidGroup && userId !== session.tutorId
       ? await isGroupMember(session.studyGroupId, userId)
       : false;
 
