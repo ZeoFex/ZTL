@@ -66,6 +66,7 @@ export async function PATCH(
       title: `${invite.group.name}: ${invite.subject}`,
       subject: invite.subject,
       scheduledAt,
+      durationMinutes: invite.durationMinutes,
       status: "SCHEDULED",
       shareable: false,
       seatLimit,

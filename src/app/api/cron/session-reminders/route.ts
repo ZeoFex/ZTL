@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sendDueLessonReports } from "@/lib/lesson-report";
+import { sendDueConfirmRequests, sendUnconfirmedNotices } from "@/lib/class-confirm";
 import { sendDueSessionReminders } from "@/lib/session-reminders";
 
 export async function GET(request: Request) {
@@ -14,5 +15,13 @@ export async function GET(request: Request) {
     console.error("[cron] lesson reports failed", error);
     return { checked: 0, sent: 0 };
   });
-  return NextResponse.json({ ...result, lessonReports: reports });
+  const confirmRequests = await sendDueConfirmRequests().catch((error: unknown) => {
+    console.error("[cron] confirm requests failed", error);
+    return { checked: 0, sent: 0 };
+  });
+  const unconfirmed = await sendUnconfirmedNotices().catch((error: unknown) => {
+    console.error("[cron] unconfirmed notices failed", error);
+    return { checked: 0, sent: 0 };
+  });
+  return NextResponse.json({ ...result, lessonReports: reports, confirmRequests, unconfirmed });
 }

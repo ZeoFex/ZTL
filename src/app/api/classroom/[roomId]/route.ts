@@ -37,6 +37,7 @@ export async function GET(
     subject: tutoringSession.subject,
     status: tutoringSession.status,
     scheduledAt: tutoringSession.scheduledAt.toISOString(),
+    durationMinutes: tutoringSession.durationMinutes ?? 60,
     participantRole: actor.role,
     participantName: actor.name,
     guest: actor.guest,

@@ -247,6 +247,7 @@ export async function bookRequestedTime(params: {
       title,
       subject: timeRequest.subject,
       scheduledAt: timeRequest.proposedAt,
+      durationMinutes: timeRequest.durationMinutes,
       status: "SCHEDULED",
       shareable: false,
       // A requested time is always a private 1-on-1 lesson.

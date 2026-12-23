@@ -137,6 +137,15 @@ model TutoringSession {
   peerHosted     Boolean               @default(false)
   recap          String?               @db.Text
   reminderSentAt DateTime?
+  /// Class length in minutes (60 unless booked longer).
+  durationMinutes     Int       @default(60)
+  /// The "confirm you will be there" email went out (about 1 hour before).
+  confirmAskedAt      DateTime?
+  tutorConfirmedAt    DateTime?
+  /// Students who confirmed they will attend.
+  confirmedStudentIds String[]  @default([])
+  /// Students were told the tutor had not confirmed, 15 minutes before.
+  unconfirmedNoticeAt DateTime?
   scheduledAt    DateTime
   startedAt      DateTime?
   endedAt        DateTime?
