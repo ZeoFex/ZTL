@@ -35,7 +35,8 @@ type MessageBubbleProps = {
   msg: StoredMessageDto;
   isOwn: boolean;
   deleting: boolean;
-  onDelete: (msg: StoredMessageDto) => void;
+  /** Only admins get a delete button (lib/delete-policy). */
+  onDelete?: (msg: StoredMessageDto) => void;
 };
 
 const MessageBubble = memo(function MessageBubble({
@@ -60,7 +61,7 @@ const MessageBubble = memo(function MessageBubble({
         )}
         <MessageText body={msg.body} isOwn={isOwn} />
       </div>
-      {isOwn && (
+      {onDelete && (
         <Button
           type="button"
           size="icon"
@@ -85,8 +86,8 @@ type MessageThreadListProps = {
   messages: StoredMessageDto[];
   currentUserId?: string;
   loading?: boolean;
-  deletingMessageId: string | null;
-  onRequestDelete: (msg: StoredMessageDto) => void;
+  deletingMessageId?: string | null;
+  onRequestDelete?: (msg: StoredMessageDto) => void;
 };
 
 function MessageThreadListInner({

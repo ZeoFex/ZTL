@@ -239,9 +239,10 @@ export async function shareMaterialWithStudents(
   return { ok: true as const, shared: validIds.length };
 }
 
-export async function deleteStudyMaterial(materialId: string, tutorId: string) {
+/** Admin only (lib/delete-policy): tutors cannot delete uploaded files. */
+export async function deleteStudyMaterial(materialId: string) {
   const result = await prisma.studyMaterial.deleteMany({
-    where: { id: materialId, tutorId },
+    where: { id: materialId },
   });
   return result.count > 0;
 }

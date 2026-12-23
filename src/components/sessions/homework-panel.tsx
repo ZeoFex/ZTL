@@ -269,7 +269,6 @@ function TutorHomeworkItem({
 }) {
   const handedIn = new Map(item.submissions.map((submission) => [submission.studentId, submission]));
   const missing = students.filter((student) => !handedIn.has(student.id));
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   return (
     <li className="rounded-xl border border-slate-200 p-4">
@@ -280,30 +279,6 @@ function TutorHomeworkItem({
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500">
           {item.submissions.length} of {students.length} handed in
-          {confirmDelete ? (
-            <Button
-              size="sm"
-              variant="destructive"
-              className="h-7 rounded-full text-xs"
-              onClick={() =>
-                void fetch(`/api/homework/${item.id}`, { method: "DELETE", credentials: "same-origin" })
-                  .then(async (response) => {
-                    if (!response.ok) throw new Error((await response.json()).error ?? "Could not remove it");
-                    toast.success("Homework removed");
-                    onChange();
-                  })
-                  .catch((error: unknown) =>
-                    toast.error(error instanceof Error ? error.message : "Could not remove it")
-                  )
-              }
-            >
-              Confirm remove
-            </Button>
-          ) : (
-            <button type="button" className="underline" onClick={() => setConfirmDelete(true)}>
-              Remove
-            </button>
-          )}
         </div>
       </div>
       <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{item.instructions}</p>

@@ -121,24 +121,12 @@ export default function TutorLecturesPage() {
     }
   };
 
-  const removeVideo = async (id: string) => {
-    const res = await fetch(`/api/tutor/lectures/${id}`, {
-      method: "DELETE",
-      credentials: "same-origin",
-    });
-    if (!res.ok) {
-      toast.error("Could not delete lecture");
-      return;
-    }
-    setVideos((current) => current.filter((video) => video.id !== id));
-    await load();
-  };
 
   return (
     <>
       <TutorPageHeader
         title="Lectures"
-        description="Upload videos by subject. Students who book you for that subject can watch them."
+        description="Upload videos by subject. Students who book you for that subject can watch them. Uploaded videos stay on ZTL; only admins can remove one."
       />
 
       {loading ? (
@@ -172,6 +160,8 @@ export default function TutorLecturesPage() {
                     <Badge variant="secondary" className="bg-white/80 text-slate-700">
                       {subject.videoCount}
                     </Badge>
+                    {/* Only an empty subject can be removed: uploaded videos stay. */}
+                    {subject.videoCount === 0 && (
                     <button
                       type="button"
                       className="rounded-full p-0.5 hover:bg-black/10"
@@ -180,6 +170,7 @@ export default function TutorLecturesPage() {
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
+                    )}
                   </div>
                 ))
               )}
@@ -260,9 +251,6 @@ export default function TutorLecturesPage() {
                         {video.subjectName} · {video.fileSizeLabel}
                       </p>
                     </div>
-                    <Button type="button" size="icon" variant="outline" onClick={() => void removeVideo(video.id)} aria-label="Delete lecture">
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
                   </div>
                   <video controls preload="metadata" src={video.fileUrl} className="max-h-[420px] w-full rounded-xl bg-black" />
                 </article>

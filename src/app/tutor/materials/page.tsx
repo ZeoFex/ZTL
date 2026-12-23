@@ -6,20 +6,12 @@ import {
   FileText,
   Loader2,
   Share2,
-  Trash2,
   Upload,
   Users,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { TutorPageHeader } from "@/components/layout/tutor-page-header";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -104,8 +96,6 @@ export default function TutorMaterialsPage() {
   const [shareMaterialId, setShareMaterialId] = useState<string | null>(null);
   const [shareStudentIds, setShareStudentIds] = useState<Set<string>>(new Set());
   const [sharing, setSharing] = useState(false);
-  const [materialToDelete, setMaterialToDelete] = useState<StudyMaterialDto | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -214,32 +204,12 @@ export default function TutorMaterialsPage() {
     }
   };
 
-  const performDelete = async () => {
-    if (!materialToDelete) return;
-
-    setDeleteLoading(true);
-    try {
-      const res = await fetch(`/api/tutor/materials/${materialToDelete.id}`, {
-        method: "DELETE",
-        credentials: "same-origin",
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Delete failed");
-      toast.success("Material removed for all students");
-      setMaterialToDelete(null);
-      await load();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Delete failed");
-    } finally {
-      setDeleteLoading(false);
-    }
-  };
 
   return (
     <>
       <TutorPageHeader
         title="Materials"
-        description="Upload study resources and share them instantly with selected students."
+        description="Upload study resources and share them instantly with selected students. Files you upload stay on ZTL; only admins can remove one."
       />
 
       <div className="tutor-card mb-6 space-y-5 p-5 sm:p-6">
@@ -441,73 +411,12 @@ export default function TutorMaterialsPage() {
                   <Share2 className="mr-1.5 h-4 w-4" />
                   Share more
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="rounded-lg text-red-600 hover:bg-red-50 hover:text-red-700"
-                  onClick={() => setMaterialToDelete(m)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      <Dialog
-        open={!!materialToDelete}
-        onOpenChange={(open) => !open && !deleteLoading && setMaterialToDelete(null)}
-      >
-        <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
-          <div className="bg-gradient-to-b from-red-50 to-white px-6 pb-2 pt-6 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-red-600">
-              <Trash2 className="h-7 w-7" />
-            </div>
-            <DialogHeader className="space-y-2 sm:text-center">
-              <DialogTitle>Remove this material?</DialogTitle>
-              <DialogDescription asChild>
-                <div className="space-y-2 text-sm text-slate-600">
-                  <p>
-                    <strong className="text-slate-900">{materialToDelete?.title}</strong>{" "}
-                    will be deleted for all {materialToDelete?.shareCount} student
-                    {materialToDelete?.shareCount === 1 ? "" : "s"} who received it.
-                  </p>
-                  <p className="text-xs font-medium text-red-600">
-                    Students will no longer be able to download this file.
-                  </p>
-                </div>
-              </DialogDescription>
-            </DialogHeader>
-          </div>
-          <div className="flex flex-col-reverse gap-2 border-t bg-slate-50/80 px-6 py-4 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              className="rounded-xl"
-              disabled={deleteLoading}
-              onClick={() => setMaterialToDelete(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              className="rounded-xl"
-              disabled={deleteLoading}
-              onClick={() => void performDelete()}
-            >
-              {deleteLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Trash2 className="mr-2 h-4 w-4" />
-              )}
-              Delete material
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

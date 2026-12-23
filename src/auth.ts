@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { z } from "zod";
 import { authConfig } from "@/auth.config";
+import { isAccountGone } from "@/lib/account-gone";
 import { requireAuthSecret } from "@/lib/auth-env";
 import { sendLoginNoticeEmail } from "@/lib/email/welcome";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +17,17 @@ const credentialsSchema = z.object({
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   secret: requireAuthSecret(),
+  callbacks: {
+    ...authConfig.callbacks,
+    async jwt(params) {
+      const token = await authConfig.callbacks.jwt(params);
+      // A deleted account is signed out everywhere (see lib/account-gone).
+      if (!params.user && typeof token.id === "string" && (await isAccountGone(token.id))) {
+        return null;
+      }
+      return token;
+    },
+  },
   providers: [
     Credentials({
       name: "credentials",

@@ -1,4 +1,5 @@
 import type { MessageChannel, Role } from "@/generated/prisma";
+import { ADMIN_ONLY_DELETE_MESSAGE, canDeleteTeachingContent } from "@/lib/delete-policy";
 import { prisma } from "@/lib/prisma";
 import { displayUserName } from "@/lib/portal-data";
 
@@ -341,18 +342,9 @@ export async function deleteConversation(input: {
     return { ok: false as const, status: 404, error: "Conversation not found" };
   }
 
-  if (input.actorRole === "ADMIN") {
-    /* full access */
-  } else if (input.actorRole === "STUDENT") {
-    if (conversation.studentId !== input.actorId) {
-      return { ok: false as const, status: 403, error: "Forbidden" };
-    }
-  } else if (input.actorRole === "TUTOR") {
-    if (conversation.tutorId !== input.actorId) {
-      return { ok: false as const, status: 403, error: "Forbidden" };
-    }
-  } else {
-    return { ok: false as const, status: 403, error: "Forbidden" };
+  // Owner rule: only admins delete conversations (see lib/delete-policy).
+  if (!canDeleteTeachingContent(input.actorRole)) {
+    return { ok: false as const, status: 403, error: ADMIN_ONLY_DELETE_MESSAGE };
   }
 
   await prisma.tutorStudentConversation.delete({
@@ -377,32 +369,10 @@ export async function deleteStoredMessage(input: {
     return { ok: false as const, status: 404, error: "Message not found" };
   }
 
-  if (input.actorRole === "ADMIN") {
-    // Admins may remove any message in a conversation (evidence moderation).
-  } else if (input.actorRole === "STUDENT") {
-    if (message.conversation.studentId !== input.actorId) {
-      return { ok: false as const, status: 403, error: "Forbidden" };
-    }
-    if (message.senderId !== input.actorId) {
-      return {
-        ok: false as const,
-        status: 403,
-        error: "You can only delete messages you sent",
-      };
-    }
-  } else if (input.actorRole === "TUTOR") {
-    if (message.conversation.tutorId !== input.actorId) {
-      return { ok: false as const, status: 403, error: "Forbidden" };
-    }
-    if (message.senderId !== input.actorId) {
-      return {
-        ok: false as const,
-        status: 403,
-        error: "You can only delete messages you sent",
-      };
-    }
-  } else {
-    return { ok: false as const, status: 403, error: "Forbidden" };
+  // Admins may remove any message in a conversation (evidence moderation).
+  // Tutors and students cannot delete messages (lib/delete-policy).
+  if (!canDeleteTeachingContent(input.actorRole)) {
+    return { ok: false as const, status: 403, error: ADMIN_ONLY_DELETE_MESSAGE };
   }
 
   await prisma.storedMessage.delete({ where: { id: message.id } });

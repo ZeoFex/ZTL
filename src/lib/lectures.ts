@@ -142,9 +142,10 @@ export async function createLectureVideo(input: {
   return { ok: true as const, video: toVideoDto(video) };
 }
 
-export async function deleteLectureVideo(tutorId: string, videoId: string) {
+/** Admin only (lib/delete-policy): tutors cannot delete uploaded videos. */
+export async function deleteLectureVideo(videoId: string) {
   const result = await prisma.lectureVideo.deleteMany({
-    where: { id: videoId, tutorId },
+    where: { id: videoId },
   });
   return result.count > 0;
 }

@@ -25,7 +25,6 @@ export function EndedMeetingActions({
   onChanged: () => void;
 }) {
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [saving, setSaving] = useState(false);
@@ -72,25 +71,6 @@ export function EndedMeetingActions({
     }
   };
 
-  const remove = async () => {
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/tutor/meetings/${session.id}`, {
-        method: "DELETE",
-        credentials: "same-origin",
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error ?? "Could not delete the meeting");
-      toast.success("Meeting deleted");
-      setDeleteOpen(false);
-      onChanged();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not delete the meeting");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <>
       <div className="flex flex-wrap justify-end gap-2">
@@ -105,14 +85,6 @@ export function EndedMeetingActions({
           }}
         >
           Reschedule
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className="rounded-xl text-red-600 hover:bg-red-50 hover:text-red-700"
-          onClick={() => setDeleteOpen(true)}
-        >
-          Delete
         </Button>
       </div>
 
@@ -186,25 +158,6 @@ export function EndedMeetingActions({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Delete this meeting?</DialogTitle>
-            <DialogDescription>
-              {name} will be removed from your sessions. A recording saved from it is removed too.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>
-              Keep it
-            </Button>
-            <Button type="button" variant="destructive" disabled={saving} onClick={() => void remove()}>
-              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Delete meeting
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

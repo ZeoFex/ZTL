@@ -1,6 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
+import { DeleteAccountCard } from "@/components/account/delete-account-card";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { StudentPageHeader } from "@/components/layout/student-page-header";
@@ -166,6 +167,8 @@ export default function StudentSettingsPage() {
             ))}
           </div>
         </div>
+
+        <DeleteAccountCard className="student-card border-red-100 p-5 sm:p-6" />
       </div>
     </>
   );
