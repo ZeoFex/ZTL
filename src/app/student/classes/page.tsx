@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { StudentPageHeader } from "@/components/layout/student-page-header";
+import { OpenRequestsPanel } from "@/components/scheduling/open-requests";
 import { TimeRequestsPanel } from "@/components/scheduling/time-requests-panel";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -160,6 +161,7 @@ export default function StudentClassesPage() {
         description="Classes you booked with a tutor. The same date and time is one session."
       />
 
+      <OpenRequestsPanel role="student" />
       <TimeRequestsPanel role="student" />
 
       {loading ? (

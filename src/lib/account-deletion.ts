@@ -204,6 +204,7 @@ async function eraseAccount(userId: string, parts: DeletionPart[]) {
     prisma.studyGroupMember.deleteMany({ where: { userId } }),
     prisma.tutorAvailabilitySlot.deleteMany({ where: { tutorId: userId } }),
     prisma.tutorOpenHour.deleteMany({ where: { tutorId: userId } }),
+    prisma.openSessionRequest.deleteMany({ where: { studentId: userId, status: "OPEN" } }),
     prisma.studentProfile.updateMany({
       where: { userId },
       data: { schoolName: null, schoolRegionState: null, parentName: null, parentEmail: null, parentPhone: null },

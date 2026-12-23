@@ -27,6 +27,7 @@ import { useBookingStore } from "@/store/booking-store";
 import type { Tutor } from "@/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { OpenRequestsPanel } from "@/components/scheduling/open-requests";
 import { RequestTimeDialog } from "@/components/scheduling/request-time-dialog";
 
 function BookSessionContent() {
@@ -169,6 +170,8 @@ function BookSessionContent() {
         title="Pick a tutor"
         description="Book a verified tutor for your next live session."
       />
+
+      <OpenRequestsPanel role="student" defaultSubject={subjectFilter === "all" ? undefined : subjectFilter} />
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <div className="relative w-full sm:max-w-xs">
