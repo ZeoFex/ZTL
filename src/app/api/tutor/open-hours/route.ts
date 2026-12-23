@@ -7,7 +7,9 @@ import {
   instantForLocalSlot,
   isKnownTimeZone,
   isValidDateString,
-  isValidSlotMinute,
+  isValidStartMinute,
+  startsTooClose,
+  formatSlotLabel,
   shiftViewerDate,
   viewerDate,
 } from "@/lib/availability";
@@ -102,20 +104,27 @@ export async function PUT(request: Request) {
     }
     const seen = new Set<number>();
     for (const hour of data.hours) {
-      if (!isValidSlotMinute(hour.minutes)) {
-        return NextResponse.json({ error: "Choose whole hours only" }, { status: 400 });
+      if (!isValidStartMinute(hour.minutes)) {
+        return NextResponse.json({ error: "Choose a time of day in 5-minute steps" }, { status: 400 });
       }
       seen.add(hour.minutes);
     }
     if (seen.size !== data.hours.length) {
       return NextResponse.json({ error: "Each hour can be chosen once" }, { status: 400 });
     }
+    const clash = startsTooClose([...seen]);
+    if (clash) {
+      return NextResponse.json(
+        { error: `${formatSlotLabel(clash[0])} and ${formatSlotLabel(clash[1])} overlap. Open times must be at least an hour apart.` },
+        { status: 400 }
+      );
+    }
 
     const classSize = await tutorParticipantLimit(tutorId);
     const rows: { tutorId: string; startsAt: Date; seats: number }[] = [];
     for (const date of dates) {
       for (const hour of data.hours) {
-        const startsAt = instantForLocalSlot(date, hour.minutes / 60, 0, data.timeZone);
+        const startsAt = instantForLocalSlot(date, Math.floor(hour.minutes / 60), hour.minutes % 60, data.timeZone);
         // Skip hours that have already started today.
         if (startsAt.getTime() <= now.getTime()) continue;
         rows.push({ tutorId, startsAt, seats: clampSeats(hour.seats ?? 1, classSize) });
