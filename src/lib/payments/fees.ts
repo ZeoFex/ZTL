@@ -132,3 +132,36 @@ export function payoutReleaseAt(scheduledAt: Date, durationMinutes: number) {
 export function formatPesewas(amount: number) {
   return new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" }).format(amount / 100);
 }
+
+/* ── Study-group classes: the tutor sets one price and members split it ── */
+
+export const MIN_GROUP_PRICE_GHS = MIN_HOURLY_RATE_GHS;
+export const MAX_GROUP_PRICE_GHS = 20000;
+
+export function groupPriceError(value: number) {
+  if (!Number.isFinite(value)) return "Enter a price";
+  if (value === 0) return null; // 0 = a free class
+  if (value < MIN_GROUP_PRICE_GHS) return `The lowest price for a group class is GH₵${MIN_GROUP_PRICE_GHS}`;
+  if (value > MAX_GROUP_PRICE_GHS) return `The highest price for a group class is GH₵${MAX_GROUP_PRICE_GHS}`;
+  if (Math.round(value * 100) !== value * 100) return "Use at most two decimal places";
+  return null;
+}
+
+/** Each member's share of the class price, rounded up to the next pesewa. */
+export function groupShareAmount(totalPesewas: number, members: number) {
+  return Math.ceil(totalPesewas / Math.max(1, Math.floor(members)));
+}
+
+/** What one member pays for their share: same fee and commission as a lesson. */
+export function priceGroupShare(shareAmount: number): LessonPrice {
+  const lessonAmount = Math.max(0, Math.round(shareAmount));
+  const serviceFee = Math.max(MIN_SERVICE_FEE, Math.round(lessonAmount * SERVICE_FEE_RATE));
+  const commission = Math.round(lessonAmount * COMMISSION_RATE);
+  return {
+    lessonAmount,
+    serviceFee,
+    totalAmount: lessonAmount + serviceFee,
+    commission,
+    tutorAmount: lessonAmount - commission,
+  };
+}

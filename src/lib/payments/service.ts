@@ -3,7 +3,7 @@ import { getAppBaseUrl } from "@/lib/app-url";
 import { bookOpenSlot, bookRequestedTime, loadPeople, tutorHasClash, type BookResult } from "@/lib/book-session";
 import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/report-error";
-import { cancellationRefund, payoutReleaseAt, priceLesson, tutorLatePenalty } from "./fees";
+import { cancellationRefund, payoutReleaseAt, priceLesson, tutorLatePenalty, type LessonPrice } from "./fees";
 import {
   createRefund,
   initializeTransaction,
@@ -15,7 +15,7 @@ import {
 export const PAYMENT_RETURN_PATH = "/student/payments/return";
 
 export async function startCheckout(params: {
-  kind: "BOOKING" | "TIME_REQUEST";
+  kind: "BOOKING" | "TIME_REQUEST" | "GROUP_SHARE";
   studentId: string;
   studentEmail: string;
   tutorId: string;
@@ -27,8 +27,11 @@ export async function startCheckout(params: {
   durationMinutes: number;
   timeZone?: string | null;
   timeRequestId?: string;
+  groupInviteId?: string;
+  /** Set for a group share: the price comes from the share, not the hourly rate. */
+  price?: LessonPrice;
 }) {
-  const price = priceLesson(params.hourlyRate, params.durationMinutes);
+  const price = params.price ?? priceLesson(params.hourlyRate, params.durationMinutes);
   const reference = newPaymentReference();
   const payment = await prisma.payment.create({
     data: {
@@ -37,6 +40,7 @@ export async function startCheckout(params: {
       studentId: params.studentId,
       tutorId: params.tutorId,
       timeRequestId: params.timeRequestId ?? null,
+      groupInviteId: params.groupInviteId ?? null,
       subject: params.subject,
       title: params.title,
       scheduledAt: params.scheduledAt,
@@ -141,7 +145,48 @@ export type ConfirmResult =
   | { state: "refunded"; payment: Payment; reason: string }
   | { state: "pending" | "failed"; payment: Payment; reason?: string };
 
+/** A member paid their share of a study-group class: add them to it. */
+async function joinPaidGroupClass(payment: Payment): Promise<BookResult> {
+  const invite = payment.groupInviteId
+    ? await prisma.studyGroupTutorInvite.findUnique({
+        where: { id: payment.groupInviteId },
+        select: { status: true, groupId: true, tutoringSessionId: true },
+      })
+    : null;
+  if (!invite || invite.status !== "ACCEPTED" || !invite.tutoringSessionId) {
+    return { ok: false, error: "The tutor's price for this class changed", status: 409 };
+  }
+  const session = await prisma.tutoringSession.findUnique({
+    where: { id: invite.tutoringSessionId },
+    select: { id: true, roomId: true, status: true, scheduledAt: true },
+  });
+  if (!session || (session.status !== "SCHEDULED" && session.status !== "ACTIVE")) {
+    return { ok: false, error: "This class was cancelled", status: 409 };
+  }
+  const member = await prisma.studyGroupMember.findUnique({
+    where: { groupId_userId: { groupId: invite.groupId, userId: payment.studentId } },
+    select: { id: true },
+  });
+  if (!member) return { ok: false, error: "You are no longer in this study group", status: 409 };
+  const joined = await prisma.sessionParticipant.findFirst({
+    where: { tutoringSessionId: session.id, studentId: payment.studentId },
+    select: { id: true },
+  });
+  if (joined) return { ok: false, error: "You already paid for this class", status: 409 };
+  await prisma.sessionParticipant.create({ data: { tutoringSessionId: session.id, studentId: payment.studentId } });
+  return {
+    ok: true,
+    sessionId: session.id,
+    roomId: session.roomId,
+    classroomUrl: `/classroom/${session.roomId}`,
+    grouped: true,
+    alreadyBooked: false,
+  };
+}
+
 async function bookPaid(payment: Payment): Promise<BookResult> {
+  if (payment.kind === "GROUP_SHARE") return joinPaidGroupClass(payment);
+
   const { student, tutor } = await loadPeople(payment.studentId, payment.tutorId);
   if (!student || !tutor) return { ok: false, error: "Account not found", status: 404 };
 

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
+import { priceGroupShare } from "@/lib/payments/fees";
+import { paymentsEnabled } from "@/lib/payments/paystack";
 import { prisma } from "@/lib/prisma";
 import { generateGroupCode, groupMembership } from "@/lib/study-groups";
 
@@ -36,11 +38,16 @@ export async function GET(
       sessions: {
         where: { status: { in: ["SCHEDULED", "ACTIVE"] } },
         orderBy: { scheduledAt: "asc" },
-        include: { tutor: { select: { name: true } } },
+        include: {
+          tutor: { select: { name: true } },
+          participants: { select: { studentId: true } },
+        },
       },
     },
   });
   if (!group) return NextResponse.json({ error: "Group not found" }, { status: 404 });
+
+  const sessionsById = new Map(group.sessions.map((row) => [row.id, row]));
 
   const live = group.sessions.find((row) => row.peerHosted) ?? null;
   return NextResponse.json({
@@ -66,6 +73,8 @@ export async function GET(
         tutorName: row.tutor.name ?? "Tutor",
         scheduledAt: row.scheduledAt.toISOString(),
         live: row.status === "ACTIVE",
+        paid: row.paidGroup,
+        joined: !row.paidGroup || row.participants.some((item) => item.studentId === userId),
       })),
     invites: group.invites.map((invite) => ({
       id: invite.id,
@@ -76,6 +85,7 @@ export async function GET(
       durationMinutes: invite.durationMinutes,
       status: invite.status,
       canCancel: invite.status === "PENDING" && (invite.invitedById === userId || access.isOwner),
+      ...inviteMoney(invite, invite.tutoringSessionId ? sessionsById.get(invite.tutoringSessionId) : undefined, userId),
     })),
   });
 }
@@ -147,3 +157,30 @@ export async function DELETE(
   return NextResponse.json({ ok: true });
 }
 
+
+/** Price, my share and who has paid, for a class the tutor charges for. */
+function inviteMoney(
+  invite: {
+    status: string;
+    priceTotal: number | null;
+    shareAmount: number | null;
+    shareCount: number | null;
+    counterPrice: number | null;
+  },
+  classSession: { participants: { studentId: string }[]; status: string } | undefined,
+  userId: string
+) {
+  const priced = invite.status === "ACCEPTED" && Boolean(invite.shareAmount) && Boolean(classSession);
+  const paidCount = priced ? classSession!.participants.length : 0;
+  const iPaid = priced ? classSession!.participants.some((row) => row.studentId === userId) : false;
+  return {
+    priceTotal: priced ? invite.priceTotal : null,
+    shareTotal: priced ? priceGroupShare(invite.shareAmount!).totalAmount : null,
+    shareCount: priced ? invite.shareCount : null,
+    paidCount,
+    iPaid,
+    canPay: priced && !iPaid && paymentsEnabled(),
+    canCounter: priced && paidCount === 0,
+    counterPrice: invite.status === "PENDING" ? invite.counterPrice : null,
+  };
+}
