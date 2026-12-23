@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { useId } from "react";
+import { ZTL_MARK } from "@/components/brand/ztl-mark";
 import { BRAND_FULL_NAME, BRAND_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
@@ -16,62 +18,83 @@ interface LogoProps {
 }
 
 const sizeConfig = {
-  sm: {
-    mark: "h-10 w-10 rounded-[0.8rem]",
-    markText: "text-[0.8rem] tracking-[0.06em]",
-    word: "text-lg",
-    gap: "gap-2.5",
-  },
-  md: {
-    mark: "h-11 w-11 rounded-[0.9rem]",
-    markText: "text-[0.88rem] tracking-[0.07em]",
-    word: "text-xl",
-    gap: "gap-3",
-  },
-  lg: {
-    mark: "h-14 w-14 rounded-[1.05rem]",
-    markText: "text-[1.05rem] tracking-[0.08em]",
-    word: "text-2xl",
-    gap: "gap-3.5",
-  },
-  xl: {
-    mark: "h-16 w-16 rounded-2xl",
-    markText: "text-base tracking-[0.08em]",
-    word: "text-3xl",
-    gap: "gap-3.5",
-  },
+  sm: { mark: "h-10 w-10", word: "text-lg", gap: "gap-2" },
+  md: { mark: "h-11 w-11", word: "text-xl", gap: "gap-2.5" },
+  lg: { mark: "h-14 w-14", word: "text-2xl", gap: "gap-3" },
+  xl: { mark: "h-16 w-16", word: "text-3xl", gap: "gap-3.5" },
 } as const;
+
+/**
+ * ZTL mark (owner's pick 2026-12-23, "C3 with a cut-out Z"): a graduation
+ * cap with a Z cut out of its top, a blue tassel, and two blue sound waves
+ * for a live class. Shapes are shared with the app icons in brand/ztl-mark.
+ */
+export function ZtlMarkSvg({
+  className,
+  inverted = false,
+  title,
+}: {
+  className?: string;
+  inverted?: boolean;
+  title?: string;
+}) {
+  const ink = inverted ? "#F1F5F9" : ZTL_MARK.ink;
+  const maskId = useId().replace(/:/g, "");
+  return (
+    <svg
+      viewBox={ZTL_MARK.viewBox}
+      className={className}
+      role={title ? "img" : undefined}
+      aria-hidden={title ? undefined : true}
+    >
+      {title ? <title>{title}</title> : null}
+      <defs>
+        {/* The Z is cut out, so it shows whatever is behind the logo. */}
+        <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="68">
+          <rect width="64" height="68" fill="white" />
+          <path
+            d={ZTL_MARK.z}
+            fill="none"
+            stroke="black"
+            strokeWidth={ZTL_MARK.zWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </mask>
+      </defs>
+      <g mask={`url(#${maskId})`} fill={ink}>
+        <path d={ZTL_MARK.board} />
+        <path d={ZTL_MARK.crown} />
+      </g>
+      <path d={ZTL_MARK.cord} stroke={ZTL_MARK.blue} strokeWidth="3.2" strokeLinecap="round" fill="none" />
+      <circle {...ZTL_MARK.tassel} fill={ZTL_MARK.blue} />
+      <path d={ZTL_MARK.wave1} fill="none" stroke={ZTL_MARK.blue} strokeWidth="4" strokeLinecap="round" />
+      <path
+        d={ZTL_MARK.wave2}
+        fill="none"
+        stroke={ZTL_MARK.blue}
+        strokeWidth="4"
+        strokeLinecap="round"
+        opacity="0.55"
+      />
+    </svg>
+  );
+}
 
 function LogoMark({
   size,
   className,
+  inverted = false,
 }: {
   size: LogoSize;
   className?: string;
+  inverted?: boolean;
 }) {
-  const config = sizeConfig[size];
-
   return (
-    <span
-      className={cn(
-        "ztl-logo-mark relative inline-flex shrink-0 items-center justify-center overflow-hidden shadow-[0_10px_24px_-12px_rgba(0,102,204,0.6)] ring-1 ring-white/25",
-        config.mark,
-        className
-      )}
-      aria-hidden
-    >
-      <span className="absolute inset-0 bg-[linear-gradient(145deg,#19b7f5_0%,#0066cc_48%,#004f9a_100%)]" />
-      <span className="absolute inset-[1px] rounded-[inherit] bg-[linear-gradient(160deg,rgba(255,255,255,0.3)_0%,rgba(255,255,255,0)_42%)]" />
-      <span className="absolute -bottom-3 -right-2 h-8 w-8 rounded-full bg-[#00aeef]/40 blur-md" />
-      <span
-        className={cn(
-          "relative font-extrabold leading-none text-white drop-shadow-[0_1px_1px_rgba(0,40,90,0.25)]",
-          config.markText
-        )}
-      >
-        ZTL
-      </span>
-    </span>
+    <ZtlMarkSvg
+      className={cn("ztl-logo-mark shrink-0", sizeConfig[size].mark, className)}
+      inverted={inverted}
+    />
   );
 }
 
@@ -118,11 +141,17 @@ export function Logo({
 }: LogoProps) {
   const label = `${BRAND_NAME} — ${BRAND_FULL_NAME}`;
 
+  const config = sizeConfig[size];
   const content =
     variant === "wordmark" ? (
       <LogoWordmark size={size} inverted={inverted} />
+    ) : variant === "mark" ? (
+      <LogoMark size={size} className={markClassName} inverted={inverted} />
     ) : (
-      <LogoMark size={size} className={markClassName} />
+      <span className={cn("inline-flex items-center", config.gap)}>
+        <LogoMark size={size} className={markClassName} inverted={inverted} />
+        <LogoWordmark size={size} inverted={inverted} stacked={variant === "stacked"} />
+      </span>
     );
 
   const classes = cn(
@@ -159,36 +188,7 @@ export function LogoHero({ className }: { className?: string }) {
           className="absolute -inset-8 rounded-[2.5rem] bg-[radial-gradient(circle_at_center,rgba(0,174,239,0.18),transparent_70%)]"
           aria-hidden
         />
-        <div className="ztl-logo-mark relative flex h-36 w-36 items-center justify-center overflow-hidden rounded-[2rem] shadow-[0_24px_48px_-20px_rgba(0,84,166,0.55)] sm:h-44 sm:w-44 sm:rounded-[2.25rem]">
-          <span className="absolute inset-0 bg-[linear-gradient(145deg,#19b7f5_0%,#0066cc_48%,#004f9a_100%)]" />
-          <span className="absolute inset-[1.5px] rounded-[inherit] bg-[linear-gradient(160deg,rgba(255,255,255,0.32)_0%,rgba(255,255,255,0)_45%)]" />
-          <span className="absolute -left-6 top-4 h-20 w-20 rounded-full bg-white/20 blur-2xl" />
-          <span className="absolute -bottom-8 -right-4 h-24 w-24 rounded-full bg-[#003d7a]/40 blur-2xl" />
-          <svg
-            viewBox="0 0 120 120"
-            className="relative h-[72%] w-[72%]"
-            aria-hidden
-          >
-            <defs>
-              <linearGradient id="ztlHeroShine" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-                <stop offset="100%" stopColor="#e8f7ff" stopOpacity="0.92" />
-              </linearGradient>
-            </defs>
-            <text
-              x="60"
-              y="72"
-              textAnchor="middle"
-              fill="url(#ztlHeroShine)"
-              fontSize="38"
-              fontWeight="800"
-              letterSpacing="2.5"
-              fontFamily="var(--font-geist-sans), system-ui, sans-serif"
-            >
-              ZTL
-            </text>
-          </svg>
-        </div>
+        <ZtlMarkSvg className="relative h-36 w-36 sm:h-44 sm:w-44" title={BRAND_NAME} />
       </div>
 
       <div className="relative mt-6 text-center">
