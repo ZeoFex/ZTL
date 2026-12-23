@@ -32,7 +32,7 @@ function content(item: Received): { subject: string; lines: string[] } {
   switch (item.kind) {
     case "report":
       return {
-        subject: "ZTL — We received your report",
+        subject: "[ZTL] We received your report",
         lines: [
           `Thank you for telling us. We received your report about ${item.targetName} in ${item.className}.`,
           "Someone from our team will look into it and get back to you as soon as possible. We do not tell the person you reported who sent it.",
@@ -41,7 +41,7 @@ function content(item: Received): { subject: string; lines: string[] } {
       };
     case "tutor-documents":
       return {
-        subject: "ZTL — We received your tutor documents",
+        subject: "[ZTL] We received your tutor documents",
         lines: [
           "Thank you for applying to teach on ZTL. We received your verification documents.",
           item.awaitingRecommendation
@@ -51,7 +51,7 @@ function content(item: Received): { subject: string; lines: string[] } {
       };
     case "recording-download":
       return {
-        subject: "ZTL — We received your download request",
+        subject: "[ZTL] We received your download request",
         lines: [
           `We received your request to download the recording of ${item.className}.`,
           "An admin will review it. You can see whether it has been approved on the recording page in ZTL.",
@@ -59,7 +59,7 @@ function content(item: Received): { subject: string; lines: string[] } {
       };
     case "library-download":
       return {
-        subject: `ZTL — We received your request for “${item.bookTitle}”`,
+        subject: `[ZTL] We received your request for “${item.bookTitle}”`,
         lines: [
           `We received your request to download “${item.bookTitle}” from the ZTL Library.`,
           `Why you need a copy: ${item.reason}`,

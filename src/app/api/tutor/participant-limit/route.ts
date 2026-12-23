@@ -78,7 +78,7 @@ export async function POST(request: Request) {
         sendEmail({
           channel: "support",
           to: admin.email,
-          subject: "ZTL — class size request",
+          subject: "[ZTL] class size request",
           text: `${tutor?.name ?? tutor?.email ?? "A tutor"} asked to raise their class size from ${current} to ${data.requestedLimit}.\n${note ?? ""}`,
         }).catch((error) => reportError("participant-limit-email", error))
       )

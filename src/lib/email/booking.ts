@@ -47,7 +47,7 @@ ZTL Support`;
   `.trim();
 
   return {
-    subject: `ZTL — booking confirmed with ${params.tutorName}`,
+    subject: `[ZTL] booking confirmed with ${params.tutorName}`,
     text,
     html,
   };
@@ -91,7 +91,7 @@ ZTL Support`;
   `.trim();
 
   return {
-    subject: `ZTL — new booking from ${params.studentName}`,
+    subject: `[ZTL] new booking from ${params.studentName}`,
     text,
     html,
   };
@@ -126,7 +126,7 @@ ZTL Support`;
     <p>Regards,<br>ZTL Support</p>
   `.trim();
   return {
-    subject: `ZTL — ${params.tutorName} invited you to a meeting`,
+    subject: `[ZTL] ${params.tutorName} invited you to a meeting`,
     text,
     html,
   };
@@ -153,7 +153,7 @@ ZTL Support`;
     <p>Regards,<br>ZTL Support</p>
   `.trim();
   return {
-    subject: `ZTL — ${params.tutorName} started the session`,
+    subject: `[ZTL] ${params.tutorName} started the session`,
     text,
     html,
   };
@@ -189,7 +189,7 @@ ZTL Support`;
     <p>Regards,<br>ZTL Support</p>
   `.trim();
   return {
-    subject: `ZTL — ${params.title} starts soon`,
+    subject: `[ZTL] ${params.title} starts soon`,
     text,
     html,
   };
@@ -231,10 +231,10 @@ ZTL Support`;
   return {
     subject:
       params.change === "cancelled"
-        ? `ZTL — ${params.title} was cancelled`
+        ? `[ZTL] ${params.title} was cancelled`
         : params.change === "left"
-          ? `ZTL — a student left ${params.title}`
-          : `ZTL — ${params.title} was rescheduled`,
+          ? `[ZTL] a student left ${params.title}`
+          : `[ZTL] ${params.title} was rescheduled`,
     text,
     html,
   };

@@ -68,7 +68,7 @@ export function buildLessonReportEmail(params: {
       ? `${marksLost.map((item) => `- ${item.label}: ${item.count}`).join("\n")}\nWhat helps most: ${marksLost[0].tip}`
       : "";
 
-  const subject = `ZTL — ${first}'s ${summary.subject} lesson report`;
+  const subject = `[ZTL] ${first}'s ${summary.subject} lesson report`;
   const text = `Hello ${params.parentName},
 
 Here is how ${summary.studentName}'s ${summary.subject} lesson with ${summary.tutorName} on ${when} went.
@@ -171,7 +171,7 @@ ZTL`;
   return sendEmail({
     channel: "welcome",
     to: params.to,
-    subject: `ZTL — ${params.childName} is set up`,
+    subject: `[ZTL] ${params.childName} is set up`,
     text,
     html,
   });
@@ -205,7 +205,7 @@ ZTL`;
   return sendEmail({
     channel: "support",
     to: params.to,
-    subject: `ZTL — New homework: ${params.title}`,
+    subject: `[ZTL] New homework: ${params.title}`,
     text,
     html,
   });

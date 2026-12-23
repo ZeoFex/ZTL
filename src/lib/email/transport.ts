@@ -7,6 +7,13 @@ export function getReplyTo() {
   return (process.env.EMAIL_REPLY_TO ?? "").trim() || BRAND_EMAIL;
 }
 
+/** Every ZTL email subject starts with [ZTL], so the shared inboxes can label it. */
+export function taggedSubject(subject: string) {
+  const trimmed = subject.trim();
+  if (trimmed.startsWith("[ZTL]")) return trimmed;
+  return `[ZTL] ${trimmed.replace(/^ZTL\s*[—–:-]\s*/, "")}`;
+}
+
 /**
  * Sender for emails people are invited to answer (the "we received it" ones):
  * the support address itself, so a reply is natural. Needs "Send mail as"
@@ -170,7 +177,7 @@ export async function sendEmail(params: {
     from,
     replyTo: getReplyTo(),
     to: params.to,
-    subject: params.subject,
+    subject: taggedSubject(params.subject),
     text: params.text,
     html: params.html ?? params.text.replace(/\n/g, "<br>"),
     attachments: params.attachments?.map((file) => ({

@@ -98,7 +98,7 @@ ZTL`;
   `.trim();
 
   return {
-    subject: "ZTL — new sign-in to your account",
+    subject: "[ZTL] new sign-in to your account",
     text,
     html,
   };

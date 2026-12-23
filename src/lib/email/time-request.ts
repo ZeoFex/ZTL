@@ -46,7 +46,7 @@ ZTL Support`;
   return sendEmail({
     channel: "support",
     to: params.to,
-    subject: `ZTL — ${params.studentName} asked for a lesson time`,
+    subject: `[ZTL] ${params.studentName} asked for a lesson time`,
     text,
     html,
   });
@@ -84,7 +84,7 @@ ZTL Support`;
   return sendEmail({
     channel: "support",
     to: params.to,
-    subject: `ZTL — ${params.tutorName} can't make that time`,
+    subject: `[ZTL] ${params.tutorName} can't make that time`,
     text,
     html,
   });
@@ -121,7 +121,7 @@ ZTL Support`;
   return sendEmail({
     channel: "support",
     to: params.to,
-    subject: `ZTL — ${params.tutorName} accepted your lesson time`,
+    subject: `[ZTL] ${params.tutorName} accepted your lesson time`,
     text,
     html,
   });

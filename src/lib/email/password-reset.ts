@@ -4,7 +4,7 @@ import { sendEmail } from "@/lib/email/transport";
 export function buildPasswordResetEmail(params: {
   resetUrl: string;
 }) {
-  const subject = "ZTL — Reset your password";
+  const subject = "[ZTL] Reset your password";
   const text = `You requested a password reset for your ZTL account.
 
 Click the link below to choose a new password. This link expires in 1 hour:

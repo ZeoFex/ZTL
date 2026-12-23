@@ -67,7 +67,7 @@ export async function POST(
         sendEmail({
           channel: "support",
           to: admin.email,
-          subject: `ZTL — Class report: ${data.reason}`,
+          subject: `[ZTL] Class report: ${data.reason}`,
           text: `${actor.name} reported ${data.targetName} in ${title}.\nReason: ${data.reason}\n${details ?? ""}`,
         }).catch((error) => reportError("session-report-email", error))
       )

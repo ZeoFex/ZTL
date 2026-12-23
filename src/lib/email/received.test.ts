@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildReceivedEmail } from "./received";
-import { getEmailFrom, getReplyTo, getSupportFrom } from "./transport";
+import { getEmailFrom, getReplyTo, getSupportFrom, taggedSubject } from "./transport";
 
 test("received emails say what came in and where to get help", () => {
   const report = buildReceivedEmail({ name: "Ama", item: { kind: "report", targetName: "Guest 2", className: "Maths" } });
-  assert.equal(report.subject, "ZTL — We received your report");
+  assert.equal(report.subject, "[ZTL] We received your report");
   assert.match(report.text, /sent from: Class report/);
   assert.match(report.text, /Hello Ama/);
   assert.match(report.text, /Guest 2 in Maths/);
@@ -40,4 +40,10 @@ test("emails come from noreply and replies go to support", () => {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
+});
+
+test("every subject is tagged [ZTL] once", () => {
+  assert.equal(taggedSubject("Welcome to ZTL — your account is ready"), "[ZTL] Welcome to ZTL — your account is ready");
+  assert.equal(taggedSubject("ZTL — Class report: Bullying"), "[ZTL] Class report: Bullying");
+  assert.equal(taggedSubject("[ZTL] We received your report"), "[ZTL] We received your report");
 });
