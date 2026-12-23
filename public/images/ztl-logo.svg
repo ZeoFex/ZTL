@@ -1,18 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96" role="img" aria-label="ZTL  Zeofex Teaching and Learning">
-  <defs>
-    <linearGradient id="ztlGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#19b7f5"/>
-      <stop offset="48%" stop-color="#0066cc"/>
-      <stop offset="100%" stop-color="#004f9a"/>
-    </linearGradient>
-    <linearGradient id="ztlSheen" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32"/>
-      <stop offset="45%" stop-color="#ffffff" stop-opacity="0"/>
-    </linearGradient>
-  </defs>
-  <rect x="0" y="8" width="80" height="80" rx="20" fill="url(#ztlGrad)"/>
-  <rect x="1.5" y="9.5" width="77" height="77" rx="18.5" fill="url(#ztlSheen)"/>
-  <text x="40" y="58" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="800" font-family="system-ui, -apple-system, Segoe UI, sans-serif" letter-spacing="1.5">ZTL</text>
-  <text x="100" y="48" fill="#0f172a" font-size="34" font-weight="800" font-family="system-ui, -apple-system, Segoe UI, sans-serif" letter-spacing="-0.5">ZTL</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96" role="img" aria-label="ZTL  Zeofex Teaching and Learning">
+  <g transform="translate(6 4) scale(1.25)"><g transform="translate(2 0)"><path d="M32 10 L60 23 L32 36 L4 23 Z" fill="#161616"/><path d="M15 29 V41 Q32 51 49 41 V29 L32 37 Z" fill="#161616"/><path d="M23 18 H41 L23 28 H41" fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M57 24.5 V38" stroke="#0071E3" stroke-width="3.2" stroke-linecap="round" fill="none"/><circle cx="57" cy="40.5" r="3.6" fill="#0071E3"/><path d="M20 54 Q32 62 44 54" fill="none" stroke="#0071E3" stroke-width="4" stroke-linecap="round"/><path d="M14 59 Q32 70 50 59" fill="none" stroke="#0071E3" stroke-width="4" stroke-linecap="round" opacity="0.55"/></g></g>
+  <text x="100" y="50" fill="#161616" font-size="36" font-weight="800" font-family="system-ui, -apple-system, Segoe UI, sans-serif" letter-spacing="-0.5">ZTL</text>
   <text x="100" y="72" fill="#64748b" font-size="11" font-weight="600" font-family="system-ui, -apple-system, Segoe UI, sans-serif" letter-spacing="2.2">TEACHING &amp; LEARNING</text>
 </svg>
