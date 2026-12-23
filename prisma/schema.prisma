@@ -815,6 +815,34 @@ model SessionTimeRequest {
   @@index([studentId, status])
 }
 
+enum OpenRequestStatus {
+  OPEN
+  TAKEN
+  CANCELLED
+}
+
+/// A student asks every tutor of a subject for a time. The first tutor to take
+/// it gets the class: taking it creates an ACCEPTED SessionTimeRequest, so pay
+/// and booking work as for a request sent to one tutor.
+model OpenSessionRequest {
+  id              String            @id @default(cuid())
+  studentId       String
+  subject         String
+  subjectKey      String
+  proposedAt      DateTime
+  durationMinutes Int               @default(60)
+  message         String?           @db.Text
+  status          OpenRequestStatus @default(OPEN)
+  takenById       String?
+  takenAt         DateTime?
+  timeRequestId   String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([status, subjectKey])
+  @@index([studentId, status])
+}
+
 enum PaymentStatus {
   PENDING
   PAID

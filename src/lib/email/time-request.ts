@@ -126,3 +126,45 @@ ZTL Support`;
     html,
   });
 }
+
+/** Tell a tutor that a student asked all tutors of a subject for a lesson. */
+export async function sendOpenRequestToTutor(params: {
+  to: string;
+  tutorName: string;
+  subject: string;
+  proposedAt: Date;
+  durationMinutes: number;
+  message: string | null;
+  timeZone?: string | null;
+  reviewUrl: string;
+}) {
+  const when = formatWhen(params.proposedAt, params.timeZone);
+  const note = params.message ? `\nThe student wrote: "${params.message}"\n` : "";
+  const text = `Hello ${params.tutorName},
+
+A student is looking for a ${params.durationMinutes}-minute ${params.subject} lesson. Every ${params.subject} tutor on ZTL can see this request.
+
+Requested time: ${when}
+${note}
+The first tutor to take it gets the class. Take it here:
+${params.reviewUrl}
+
+Regards,
+ZTL Support`;
+  const html = `
+    <p>Hello ${escapeHtml(params.tutorName)},</p>
+    <p>A student is looking for a ${params.durationMinutes}-minute ${escapeHtml(params.subject)} lesson. Every ${escapeHtml(params.subject)} tutor on ZTL can see this request.</p>
+    <p><strong>Requested time:</strong> ${escapeHtml(when)}</p>
+    ${params.message ? `<p>The student wrote: &ldquo;${escapeHtml(params.message)}&rdquo;</p>` : ""}
+    <p>The first tutor to take it gets the class.</p>
+    <p><a href="${params.reviewUrl}">See the request</a></p>
+    <p>Regards,<br>ZTL Support</p>
+  `.trim();
+  return sendEmail({
+    channel: "support",
+    to: params.to,
+    subject: `[ZTL] A student needs a ${params.subject} tutor`,
+    text,
+    html,
+  });
+}

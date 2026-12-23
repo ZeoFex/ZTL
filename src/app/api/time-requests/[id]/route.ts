@@ -2,14 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { getAppBaseUrl } from "@/lib/app-url";
-import { bookRequestedTime, tutorHasClash } from "@/lib/book-session";
-import { sendTimeRequestDeclined, sendTimeRequestPayNow } from "@/lib/email/time-request";
-import { formatPesewas, priceLesson, tutorCharges } from "@/lib/payments/fees";
-import { paymentsEnabled } from "@/lib/payments/paystack";
+import { tutorHasClash } from "@/lib/book-session";
+import { sendTimeRequestDeclined } from "@/lib/email/time-request";
 import { displayUserName } from "@/lib/portal-data";
 import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/report-error";
 import { routes } from "@/lib/routes";
+import { finishAcceptedTimeRequest } from "@/lib/time-request-accept";
 import { actionError } from "@/lib/time-requests";
 
 export const dynamic = "force-dynamic";
@@ -104,35 +103,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "This request has already been answered" }, { status: 409 });
   }
 
-  const profile = await prisma.tutorProfile.findUnique({
-    where: { userId: tutor.id },
-    select: { hourlyRate: true },
-  });
-  if (paymentsEnabled() && tutorCharges(profile?.hourlyRate)) {
-    const price = priceLesson(profile!.hourlyRate!, timeRequest.durationMinutes);
-    try {
-      await sendTimeRequestPayNow({
-        to: student.email,
-        studentName,
-        tutorName,
-        subject: timeRequest.subject,
-        proposedAt: timeRequest.proposedAt,
-        timeZone: student.timeZone,
-        total: formatPesewas(price.totalAmount),
-        payUrl: `${getAppBaseUrl()}${routes.student.classes}`,
-      });
-    } catch (error) {
-      reportError("time-request-email", error);
-    }
-    return NextResponse.json({ ok: true, status: "ACCEPTED", awaitingPayment: true });
-  }
-
-  const booked = await bookRequestedTime({ timeRequest, student, tutor });
-  if (!booked.ok) return NextResponse.json({ error: booked.error }, { status: booked.status });
+  const outcome = await finishAcceptedTimeRequest({ timeRequest, student, tutor });
+  if (!outcome.ok) return NextResponse.json({ error: outcome.error }, { status: outcome.status });
+  if (outcome.awaitingPayment) return NextResponse.json({ ok: true, status: "ACCEPTED", awaitingPayment: true });
   return NextResponse.json({
     ok: true,
     status: "ACCEPTED",
-    sessionId: booked.sessionId,
-    classroomUrl: booked.classroomUrl,
+    sessionId: outcome.sessionId,
+    classroomUrl: outcome.classroomUrl,
   });
 }
