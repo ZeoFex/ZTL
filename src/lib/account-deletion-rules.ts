@@ -37,3 +37,34 @@ export function approvalBlock(params: {
   }
   return null;
 }
+
+/**
+ * Owner decision (2026-12-23): uploaded videos, files and recorded lessons
+ * belong to ZeoFex under the agreement, so approving a deletion removes the
+ * person's details only. Anything else is deleted only if the admin ticks it.
+ */
+export const DELETION_PARTS = [
+  { key: "messages", label: "Messages they sent" },
+  { key: "homework", label: "Homework they handed in or set" },
+  { key: "reviews", label: "Reviews they wrote" },
+  { key: "studyGroup", label: "Study group they created" },
+  { key: "materials", label: "Study files they uploaded" },
+  { key: "lectures", label: "Lecture videos they uploaded" },
+  { key: "recordings", label: "Class recordings they uploaded" },
+] as const;
+
+export type DeletionPart = (typeof DELETION_PARTS)[number]["key"];
+
+const PART_KEYS = new Set<string>(DELETION_PARTS.map((part) => part.key));
+
+export function cleanDeletionParts(parts: unknown): DeletionPart[] {
+  if (!Array.isArray(parts)) return [];
+  return [...new Set(parts.filter((part): part is DeletionPart => typeof part === "string" && PART_KEYS.has(part)))];
+}
+
+/** The placeholder email a deleted account keeps, so it can never sign in again. */
+export function deletedEmailFor(userId: string) {
+  return `deleted-${userId}@deleted.ztl.invalid`;
+}
+
+export const DELETED_USER_NAME = "Deleted user";

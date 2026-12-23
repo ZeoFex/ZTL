@@ -37,8 +37,9 @@ function content(item: DeletionEmail): { subject: string; lines: string[] } {
       return {
         subject: "[ZTL] Your account has been deleted",
         lines: [
-          "An admin approved your request, and your ZTL account has now been permanently deleted.",
-          "You can no longer sign in with this email. If you want to use ZTL again later, you are welcome to make a new account.",
+          "Your ZTL account has been deleted. Your name, email, phone, photo and other personal details have been removed, and you can no longer sign in.",
+          "Lessons, files and recordings shared on ZTL stay with ZeoFex, as set out in the ZTL terms, and no longer show your name.",
+          "If you want to use ZTL again later, you are welcome to make a new account with this email.",
         ],
       };
     case "declined":

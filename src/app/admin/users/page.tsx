@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, Loader2, Mail, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminPageHeader } from "@/components/layout/admin-page-header";
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -60,6 +61,8 @@ export default function AdminUsersPage() {
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [userToDelete, setUserToDelete] = useState<AdminUser | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const router = useRouter();
 
   useEffect(() => {
     const q = searchParams.get("search");
@@ -143,6 +146,7 @@ export default function AdminUsersPage() {
       toast.error("Super admin accounts cannot be deleted");
       return;
     }
+    setDeleteReason("");
     setUserToDelete(user);
   };
 
@@ -152,12 +156,16 @@ export default function AdminUsersPage() {
 
     setDeletingId(user.id);
     try {
-      const res = await fetch(`/api/admin/users/${user.id}`, { method: "DELETE" });
+      // Same reviewed deletion as a user's own request: next page picks what to delete.
+      const res = await fetch("/api/admin/account-deletions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, reason: deleteReason.trim() }),
+      });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Could not delete");
-      toast.success("User deleted");
       setUserToDelete(null);
-      await load();
+      router.push(`/admin/account-deletions?open=${encodeURIComponent(json.requestId)}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not delete user");
     } finally {
@@ -374,7 +382,7 @@ export default function AdminUsersPage() {
               <DialogTitle className="text-xl">Delete this user?</DialogTitle>
               <DialogDescription asChild>
                 <div className="space-y-3 text-sm text-slate-600">
-                  <p>Their account and access to ZTL will be removed.</p>
+                  <p>Their personal details and sign-in will be removed. Next you choose whether anything else goes; lessons, files and recordings stay unless you tick them.</p>
                   {userToDelete && (
                     <div className="rounded-xl border border-red-100 bg-white p-3 text-left">
                       <div className="flex items-start gap-3">
@@ -398,6 +406,19 @@ export default function AdminUsersPage() {
                       </div>
                     </div>
                   )}
+                  <div className="text-left">
+                    <Label htmlFor="admin-delete-reason" className="text-slate-800">
+                      Reason (required, kept on record)
+                    </Label>
+                    <Textarea
+                      id="admin-delete-reason"
+                      className="mt-1.5"
+                      value={deleteReason}
+                      maxLength={2000}
+                      onChange={(event) => setDeleteReason(event.target.value)}
+                      placeholder="For example: asked by the parent on the phone."
+                    />
+                  </div>
                   <p className="flex items-center justify-center gap-1.5 text-xs font-medium text-red-600">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     This cannot be undone
@@ -420,7 +441,7 @@ export default function AdminUsersPage() {
               type="button"
               variant="destructive"
               className="rounded-xl"
-              disabled={deletingId != null}
+              disabled={deletingId != null || deleteReason.trim().length < 15}
               onClick={() => void confirmDelete()}
             >
               {deletingId ? (
@@ -428,7 +449,7 @@ export default function AdminUsersPage() {
               ) : (
                 <Trash2 className="mr-2 h-4 w-4" />
               )}
-              Delete user
+              Next: choose what to delete
             </Button>
           </div>
         </DialogContent>

@@ -124,9 +124,9 @@ export function DeleteAccountCard({ className }: { className?: string }) {
             </p>
           )}
           <p>
-            This removes your account and everything in it for good: your classes, messages, files and recordings
-            on ZTL. You have to tell us why, and an admin approves it before anything is
-            deleted.
+            This removes your account and your personal details (name, email, phone, photo) for good. Lessons,
+            files and recordings shared on ZTL stay with ZeoFex, as set out in the terms, without your name. You
+            have to tell us why, and an admin approves it before anything is deleted.
           </p>
           <Button
             type="button"
@@ -172,9 +172,9 @@ export function DeleteAccountCard({ className }: { className?: string }) {
               <Checkbox
                 checked={understood}
                 onCheckedChange={(value) => setUnderstood(value === true)}
-                aria-label="I understand my account and everything in it will be deleted for good"
+                aria-label="I understand my account will be deleted for good"
               />
-              <span>I understand my account and everything in it will be deleted for good once an admin approves.</span>
+              <span>I understand my account will be deleted for good once an admin approves.</span>
             </label>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>

@@ -950,8 +950,10 @@ enum AccountDeletionStatus {
 }
 
 /// A user asks for their account to be deleted for good, with a reason.
-/// Nothing is deleted until an admin approves. userId has no relation on
-/// purpose: the request is kept as a record after the account is gone.
+/// Nothing is deleted until an admin approves. Approving removes the
+/// person's details; their lessons, files and recordings stay (they belong
+/// to ZeoFex under the terms) unless the admin ticks them. userId has no
+/// relation on purpose: the request is kept as a record.
 model AccountDeletionRequest {
   id              String                @id @default(cuid())
   userId          String
@@ -964,6 +966,10 @@ model AccountDeletionRequest {
   reviewedById    String?
   reviewedByEmail String?
   reviewedAt      DateTime?
+  /// Started by an admin (Admin > Users > Delete) rather than the user.
+  requestedByAdmin Boolean              @default(false)
+  /// What the admin chose to delete besides personal details (see lib/account-deletion-rules).
+  deletedParts    String[]              @default([])
   createdAt       DateTime              @default(now())
   updatedAt       DateTime              @updatedAt
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { approvalBlock, deletionReasonError, DELETION_REASON_MIN } from "./account-deletion-rules";
+import { approvalBlock, cleanDeletionParts, deletedEmailFor, deletionReasonError, DELETION_REASON_MIN } from "./account-deletion-rules";
 import { buildDeletionEmail } from "./email/account-deletion";
 import { ADMIN_ONLY_DELETE_MESSAGE, canDeleteTeachingContent } from "./delete-policy";
 
@@ -43,4 +43,10 @@ test("only admins delete teaching content", () => {
   assert.equal(canDeleteTeachingContent("STUDENT"), false);
   assert.equal(canDeleteTeachingContent(undefined), false);
   assert.match(ADMIN_ONLY_DELETE_MESSAGE, /admins/);
+});
+
+test("only known parts can be ticked, and nothing is ticked by default", () => {
+  assert.deepEqual(cleanDeletionParts(undefined), []);
+  assert.deepEqual(cleanDeletionParts(["messages", "messages", "users", 3, "recordings"]), ["messages", "recordings"]);
+  assert.match(deletedEmailFor("abc"), /^deleted-abc@deleted\.ztl\.invalid$/);
 });
