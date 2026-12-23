@@ -941,3 +941,32 @@ model LibraryDownloadRequest {
   @@index([bookId, requesterId])
   @@index([status, createdAt])
 }
+
+enum AccountDeletionStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  CANCELLED
+}
+
+/// A user asks for their account to be deleted for good, with a reason.
+/// Nothing is deleted until an admin approves. userId has no relation on
+/// purpose: the request is kept as a record after the account is gone.
+model AccountDeletionRequest {
+  id              String                @id @default(cuid())
+  userId          String
+  email           String
+  name            String
+  role            Role
+  reason          String                @db.Text
+  status          AccountDeletionStatus @default(PENDING)
+  reviewNote      String?               @db.Text
+  reviewedById    String?
+  reviewedByEmail String?
+  reviewedAt      DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+}

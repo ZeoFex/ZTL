@@ -1,6 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
+import { DeleteAccountCard } from "@/components/account/delete-account-card";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { TutorPageHeader } from "@/components/layout/tutor-page-header";
@@ -146,6 +147,8 @@ export default function TutorSettingsPage() {
           <h3 className="mb-4 text-base font-bold text-slate-900">Certifications</h3>
           <FileUpload label="Upload certificate" accept=".pdf,image/*" />
         </div>
+
+        <DeleteAccountCard className="tutor-card border-red-100 p-5 sm:p-6" />
       </div>
     </>
   );

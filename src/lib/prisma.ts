@@ -33,7 +33,8 @@ function getPrismaClient(): PrismaClient {
     cached?.sessionReview &&
     cached?.sessionAttendance &&
     cached?.sessionReport &&
-    cached?.participantLimitRequest
+    cached?.participantLimitRequest &&
+    cached?.accountDeletionRequest
   ) {
     return cached;
   }

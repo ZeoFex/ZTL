@@ -57,6 +57,7 @@ export const tutorNav: NavItemConfig[] = [
 export const adminNav: NavItemConfig[] = [
   { href: "/admin/dashboard", label: "Dashboard", icon: "layout-dashboard" },
   { href: "/admin/users", label: "Users", icon: "users" },
+  { href: "/admin/account-deletions", label: "Account deletions", icon: "shield" },
   { href: "/admin/conversations", label: "Conversations", icon: "message-square" },
   { href: "/admin/verification", label: "Verification", icon: "shield" },
   { href: "/admin/recordings", label: "Recordings", icon: "video" },
