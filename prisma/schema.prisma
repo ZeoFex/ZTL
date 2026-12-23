@@ -87,6 +87,7 @@ model User {
   lectureVideos   LectureVideo[]   @relation("TutorLectureVideos")
 
   availabilitySlots TutorAvailabilitySlot[]
+  openHours         TutorOpenHour[]
 
   sessionRecordingsUploaded  SessionRecording[]         @relation("RecordingUploader")
   recordingDownloadRequests  RecordingDownloadRequest[] @relation("RecordingDownloadRequester")
@@ -161,6 +162,8 @@ model TutoringSession {
   @@index([studyGroupId])
 }
 
+/// A tutor's default weekly hours. They do not open anything on their own:
+/// the tutor picks from them when opening hours on dated calendar days.
 model TutorAvailabilitySlot {
   id        String   @id @default(cuid())
   tutorId   String
@@ -173,6 +176,20 @@ model TutorAvailabilitySlot {
 
   @@unique([tutorId, dayOfWeek, minutes])
   @@index([tutorId])
+}
+
+/// One bookable hour on a real date, picked on the tutor's calendar.
+model TutorOpenHour {
+  id        String   @id @default(cuid())
+  tutorId   String
+  tutor     User     @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  startsAt  DateTime
+  /// Students who can book this hour together. 1 = a private 1-on-1 hour.
+  seats     Int      @default(1)
+  createdAt DateTime @default(now())
+
+  @@unique([tutorId, startsAt])
+  @@index([startsAt])
 }
 
 model SessionParticipant {

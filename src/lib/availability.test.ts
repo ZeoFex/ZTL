@@ -93,3 +93,75 @@ test("slotSeats: 1-on-1 by default, group seats capped by class size", () => {
   assert.equal(isSeatFull(0, 1), true);
   assert.equal(isSeatFull(0, 8), false);
 });
+
+test("dated hours: open only on the picked date and hour", async () => {
+  const { datedHourIsOpen, datedHourSeats } = await import("./availability");
+  const hours = [
+    { startsAt: "2026-12-28T10:00:00.000Z", seats: 1 },
+    { startsAt: "2026-12-28T11:00:00.000Z", seats: 8 },
+  ];
+  assert.equal(datedHourIsOpen(new Date("2026-12-28T10:00:00Z"), hours), true);
+  assert.equal(datedHourIsOpen(new Date("2026-12-28T10:40:00Z"), hours), true);
+  assert.equal(datedHourIsOpen(new Date("2026-12-28T12:00:00Z"), hours), false);
+  // Same weekday a week later is NOT open: hours are dated, not weekly.
+  assert.equal(datedHourIsOpen(new Date("2027-01-04T10:00:00Z"), hours), false);
+  assert.equal(datedHourSeats(new Date("2026-12-28T11:00:00Z"), hours, 5), 5);
+  assert.equal(datedHourSeats(new Date("2026-12-28T13:00:00Z"), hours, 5), null);
+});
+
+test("listDatedSlotsForDate uses the student's clock and hides past hours", async () => {
+  const { listDatedSlotsForDate } = await import("./availability");
+  const hours = [
+    { startsAt: "2026-12-28T09:00:00.000Z" },
+    { startsAt: "2026-12-28T23:00:00.000Z" },
+    { startsAt: "2026-12-29T08:00:00.000Z" },
+  ];
+  // Lagos is UTC+1: 23:00Z on the 28th is midnight on the 29th there.
+  const slots = listDatedSlotsForDate({
+    date: "2026-12-29",
+    studentTimeZone: "Africa/Lagos",
+    hours,
+    now: new Date("2026-12-28T00:00:00Z"),
+  });
+  assert.deepEqual(
+    slots.map((slot) => slot.scheduledAt),
+    ["2026-12-28T23:00:00.000Z", "2026-12-29T08:00:00.000Z"]
+  );
+  assert.equal(slots[1]?.label, "9:00 AM");
+  const later = listDatedSlotsForDate({
+    date: "2026-12-28",
+    studentTimeZone: "UTC",
+    hours,
+    now: new Date("2026-12-28T12:00:00Z"),
+  });
+  assert.deepEqual(later.map((slot) => slot.scheduledAt), ["2026-12-28T23:00:00.000Z"]);
+});
+
+test("nextDatedHourLabel and datesWithOpenHours", async () => {
+  const { nextDatedHourLabel, datesWithOpenHours } = await import("./availability");
+  const now = new Date("2026-12-28T12:00:00Z");
+  const hours = [{ startsAt: "2026-12-29T09:00:00.000Z" }, { startsAt: "2027-01-05T15:00:00.000Z" }];
+  assert.equal(nextDatedHourLabel({ hours, viewerTimeZone: "UTC", now }), "Tomorrow, 9:00 AM");
+  assert.equal(nextDatedHourLabel({ hours: [], viewerTimeZone: "UTC", now }), "No open hours");
+  assert.equal(
+    nextDatedHourLabel({ hours: [hours[1]!], viewerTimeZone: "UTC", now }),
+    "Tue, Jan 5, 3:00 PM"
+  );
+  assert.deepEqual(datesWithOpenHours(hours, "UTC", now), ["2026-12-29", "2027-01-05"]);
+});
+
+test("default hours are picked by weekday", async () => {
+  const { defaultHoursForDate, weekdayOfDate, isValidDateString } = await import("./availability");
+  assert.equal(weekdayOfDate("2026-12-28"), 1); // Monday
+  const defaults = [
+    { dayOfWeek: 1, minutes: 900, seats: 4 },
+    { dayOfWeek: 1, minutes: 600 },
+    { dayOfWeek: 2, minutes: 600 },
+  ];
+  assert.deepEqual(defaultHoursForDate("2026-12-28", defaults), [
+    { minutes: 600, seats: 1 },
+    { minutes: 900, seats: 4 },
+  ]);
+  assert.equal(isValidDateString("2026-02-30"), false);
+  assert.equal(isValidDateString("2026-12-28"), true);
+});

@@ -41,6 +41,7 @@ function BookSessionContent() {
     { label: string; scheduledAt: string; full: boolean; seatsTaken: number; seatLimit: number; oneOnOne?: boolean }[]
   >([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
+  const [openDates, setOpenDates] = useState<string[]>([]);
   const [hoursPublished, setHoursPublished] = useState(true);
   const [startNowOpen, setStartNowOpen] = useState(false);
   const [chosenSlot, setChosenSlot] = useState("");
@@ -102,6 +103,7 @@ function BookSessionContent() {
         setOpenSlots(data.slots ?? []);
         setHoursPublished(data.published !== false);
         setStartNowOpen(data.startNowOpen === true);
+        setOpenDates(Array.isArray(data.openDates) ? data.openDates : []);
         setChosenSlot("");
       })
       .catch(() => {
@@ -274,6 +276,29 @@ function BookSessionContent() {
                 disabled={startNow}
                 onChange={(e) => setDate(e.target.value)}
               />
+              {openDates.length > 0 && !startNow ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {openDates.slice(0, 10).map((date) => (
+                    <button
+                      key={date}
+                      type="button"
+                      onClick={() => setDate(date)}
+                      className={
+                        date === selectedDate
+                          ? "rounded-full bg-[#0071E3] px-2.5 py-1 text-xs font-semibold text-white"
+                          : "rounded-full border border-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:bg-sky-50"
+                      }
+                    >
+                      {new Intl.DateTimeFormat("en-US", {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        timeZone: "UTC",
+                      }).format(new Date(`${date}T12:00:00Z`))}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <div className={startNow ? "pointer-events-none opacity-50" : undefined}>
               <label className="text-sm font-medium text-slate-700">Open hours · {timeZone}</label>
@@ -281,7 +306,7 @@ function BookSessionContent() {
                 <p className="mt-2 text-sm text-slate-500">Loading open hours…</p>
               ) : !hoursPublished ? (
                 <p className="mt-2 text-sm text-slate-500">
-                  This tutor has not published open hours yet.
+                  This tutor has no open hours yet.
                 </p>
               ) : openSlots.length === 0 ? (
                 <p className="mt-2 text-sm text-slate-500">No open hours on this date.</p>
