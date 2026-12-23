@@ -1,4 +1,5 @@
 import { randomBytes } from "crypto";
+import { ADMIN_ONLY_DELETE_MESSAGE } from "@/lib/delete-policy";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
@@ -176,12 +177,20 @@ export async function DELETE(
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const session = await auth();
-  if (!session?.user?.id || session.user.role !== "TUTOR") {
-    return NextResponse.json({ error: "Only the tutor can delete this meeting" }, { status: 403 });
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  // Owner rule: a meeting (and its recording) is kept once it has been held.
+  // Only admins can delete one.
+  if (session.user.role !== "ADMIN") {
+    return NextResponse.json({ error: ADMIN_ONLY_DELETE_MESSAGE }, { status: 403 });
   }
 
   const { sessionId } = await params;
-  const meeting = await ownedShareableMeeting(sessionId, session.user.id);
+  const meeting = await prisma.tutoringSession.findUnique({
+    where: { id: sessionId },
+    select: { id: true, status: true },
+  });
   if (!meeting) {
     return NextResponse.json({ error: "Meeting not found" }, { status: 404 });
   }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ADMIN_ONLY_DELETE_MESSAGE } from "@/lib/delete-policy";
 import { z } from "zod";
 import { auth } from "@/auth";
 import {
@@ -16,12 +17,16 @@ export async function DELETE(
   { params }: { params: Promise<{ materialId: string }> }
 ) {
   const session = await auth();
-  if (!session?.user?.id || session.user.role !== "TUTOR") {
+  if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  // Owner rule: uploaded teaching files stay; only admins delete them.
+  if (session.user.role !== "ADMIN") {
+    return NextResponse.json({ error: ADMIN_ONLY_DELETE_MESSAGE }, { status: 403 });
   }
 
   const { materialId } = await params;
-  const deleted = await deleteStudyMaterial(materialId, session.user.id);
+  const deleted = await deleteStudyMaterial(materialId);
   if (!deleted) {
     return NextResponse.json({ error: "Material not found" }, { status: 404 });
   }

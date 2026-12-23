@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ADMIN_ONLY_DELETE_MESSAGE } from "@/lib/delete-policy";
 import { z } from "zod";
 import { auth } from "@/auth";
 import {
@@ -103,21 +104,13 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (session.user.role !== "STUDENT" && session.user.role !== "TUTOR") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  // Owner rule: tutors and students cannot delete conversations; admins
+  // remove them from Admin > Conversations.
+  if (session.user.role !== "ADMIN") {
+    return NextResponse.json({ error: ADMIN_ONLY_DELETE_MESSAGE }, { status: 403 });
   }
 
   const { conversationId } = await params;
-  const conversation = await getConversationForUser(
-    conversationId,
-    session.user.id,
-    session.user.role
-  );
-
-  if (!conversation) {
-    return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
-  }
-
   const result = await deleteConversation({
     conversationId,
     actorId: session.user.id,
