@@ -92,6 +92,8 @@ export default function ClassroomPage() {
               participantRole: json.participantRole,
               guest: json.guest === true,
               shareable: json.shareable === true,
+              scheduledAt: typeof json.scheduledAt === "string" ? json.scheduledAt : undefined,
+              durationMinutes: typeof json.durationMinutes === "number" ? json.durationMinutes : undefined,
             },
           });
         }
