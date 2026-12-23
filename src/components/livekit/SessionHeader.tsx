@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Clock, Wifi, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
+import { LessonTimer } from "@/components/livekit/lesson-timer";
 
 interface SessionHeaderProps {
   title: string;
@@ -13,6 +14,8 @@ interface SessionHeaderProps {
   isConnected?: boolean;
   recording?: boolean;
   className?: string;
+  /** A booked class: show the lesson plan timer. */
+  lesson?: { scheduledAt: string; durationMinutes: number };
 }
 
 export function SessionHeader({
@@ -23,6 +26,7 @@ export function SessionHeader({
   isConnected,
   recording,
   className,
+  lesson,
 }: SessionHeaderProps) {
   const [elapsed, setElapsed] = useState(elapsedSeconds);
 
@@ -71,6 +75,8 @@ export function SessionHeader({
             Connected
           </Badge>
         ) : null}
+
+        {lesson ? <LessonTimer scheduledAt={lesson.scheduledAt} durationMinutes={lesson.durationMinutes} /> : null}
 
         <Badge variant="outline" className="gap-1 font-mono tabular-nums">
           <Clock className="h-3 w-3" />

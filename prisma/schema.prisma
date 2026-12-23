@@ -87,6 +87,7 @@ model User {
   lectureVideos   LectureVideo[]   @relation("TutorLectureVideos")
 
   availabilitySlots TutorAvailabilitySlot[]
+  openHours         TutorOpenHour[]
 
   sessionRecordingsUploaded  SessionRecording[]         @relation("RecordingUploader")
   recordingDownloadRequests  RecordingDownloadRequest[] @relation("RecordingDownloadRequester")
@@ -135,8 +136,19 @@ model TutoringSession {
   studyGroup     StudyGroup?           @relation(fields: [studyGroupId], references: [id], onDelete: SetNull)
   /// A study session the group runs without a tutor. tutorId is the member who started it.
   peerHosted     Boolean               @default(false)
+  /// A study-group class the tutor charges for: members join only after paying their share.
+  paidGroup      Boolean               @default(false)
   recap          String?               @db.Text
   reminderSentAt DateTime?
+  /// Class length in minutes (60 unless booked longer).
+  durationMinutes     Int       @default(60)
+  /// The "confirm you will be there" email went out (about 1 hour before).
+  confirmAskedAt      DateTime?
+  tutorConfirmedAt    DateTime?
+  /// Students who confirmed they will attend.
+  confirmedStudentIds String[]  @default([])
+  /// Students were told the tutor had not confirmed, 15 minutes before.
+  unconfirmedNoticeAt DateTime?
   scheduledAt    DateTime
   startedAt      DateTime?
   endedAt        DateTime?
@@ -161,6 +173,8 @@ model TutoringSession {
   @@index([studyGroupId])
 }
 
+/// A tutor's default weekly hours. They do not open anything on their own:
+/// the tutor picks from them when opening hours on dated calendar days.
 model TutorAvailabilitySlot {
   id        String   @id @default(cuid())
   tutorId   String
@@ -173,6 +187,20 @@ model TutorAvailabilitySlot {
 
   @@unique([tutorId, dayOfWeek, minutes])
   @@index([tutorId])
+}
+
+/// One bookable hour on a real date, picked on the tutor's calendar.
+model TutorOpenHour {
+  id        String   @id @default(cuid())
+  tutorId   String
+  tutor     User     @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  startsAt  DateTime
+  /// Students who can book this hour together. 1 = a private 1-on-1 hour.
+  seats     Int      @default(1)
+  createdAt DateTime @default(now())
+
+  @@unique([tutorId, startsAt])
+  @@index([startsAt])
 }
 
 model SessionParticipant {
@@ -736,6 +764,15 @@ model StudyGroupTutorInvite {
   /// PENDING, ACCEPTED, DECLINED or CANCELLED
   status            String     @default("PENDING")
   tutoringSessionId String?    @unique
+  /// Price the tutor set for the whole class, in pesewas. Null or 0 = free.
+  priceTotal        Int?
+  /// Each member's share of the lesson price, in pesewas (before ZTL's service fee).
+  shareAmount       Int?
+  /// Members in the group when the price was set (the price is split between them).
+  shareCount        Int?
+  /// A price the group asked for instead, in pesewas, with their note.
+  counterPrice      Int?
+  counterNote       String?    @db.Text
   createdAt         DateTime   @default(now())
   respondedAt       DateTime?
 
@@ -790,6 +827,7 @@ enum PaymentStatus {
 enum PaymentKind {
   BOOKING
   TIME_REQUEST
+  GROUP_SHARE
 }
 
 enum PayoutStatus {
@@ -808,6 +846,8 @@ model Payment {
   studentId       String
   tutorId         String
   timeRequestId   String?
+  /// GROUP_SHARE: the study-group invite whose class this share pays for.
+  groupInviteId   String?
   sessionId       String?
   subject         String
   title           String
@@ -849,6 +889,7 @@ model Payment {
   @@index([tutorId, status])
   @@index([sessionId])
   @@index([timeRequestId])
+  @@index([groupInviteId])
   @@index([status, createdAt])
 }
 

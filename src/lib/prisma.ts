@@ -30,6 +30,7 @@ function getPrismaClient(): PrismaClient {
     cached?.lectureVideo &&
     cached?.sessionParticipant &&
     cached?.tutorAvailabilitySlot &&
+    cached?.tutorOpenHour &&
     cached?.sessionReview &&
     cached?.sessionAttendance &&
     cached?.sessionReport &&

@@ -79,3 +79,21 @@ test("payout is released a day after the class ends", () => {
   const at = payoutReleaseAt(new Date("2026-12-20T10:00:00Z"), 60);
   assert.equal(at.toISOString(), "2026-12-21T11:00:00.000Z");
 });
+
+test("a group class price is split between members, rounded up", async () => {
+  const { groupShareAmount, priceGroupShare, groupPriceError } = await import("./fees");
+  assert.equal(groupShareAmount(20000, 4), 5000);
+  assert.equal(groupShareAmount(10000, 3), 3334);
+  assert.equal(groupShareAmount(10000, 0), 10000);
+  assert.deepEqual(priceGroupShare(5000), {
+    lessonAmount: 5000,
+    serviceFee: 200,
+    totalAmount: 5200,
+    commission: 750,
+    tutorAmount: 4250,
+  });
+  assert.equal(groupPriceError(0), null);
+  assert.match(groupPriceError(5) ?? "", /lowest/);
+  assert.equal(groupPriceError(150), null);
+  assert.match(groupPriceError(12.345) ?? "", /decimal/);
+});

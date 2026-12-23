@@ -52,6 +52,10 @@ export default function StudentPaymentsPage() {
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>Cancel 3 hours or more before the class: full refund.</li>
           <li>Cancel later than that: 75% of the lesson price comes back. The service fee is kept.</li>
+          <li>
+            About an hour before the class, your tutor is asked to confirm. If they haven&apos;t confirmed 15 minutes
+            before the start, you can cancel for a full refund.
+          </li>
           <li>Miss the class without cancelling: no refund.</li>
           <li>If the tutor cancels or doesn&apos;t show up: full refund. Message support for a no-show.</li>
         </ul>

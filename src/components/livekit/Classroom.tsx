@@ -50,6 +50,9 @@ export interface ClassroomSessionInfo {
   participantRole: ClassroomRole;
   guest?: boolean;
   shareable?: boolean;
+  /** Booked start and length, for the lesson timer. Not set for open meetings. */
+  scheduledAt?: string;
+  durationMinutes?: number;
 }
 
 interface ClassroomProps {
@@ -639,6 +642,11 @@ function ClassroomRoomInner({
         isConnected={isConnected}
         isReconnecting={isReconnecting}
         recording={recorder.recording}
+        lesson={
+          session.scheduledAt && !session.shareable
+            ? { scheduledAt: session.scheduledAt, durationMinutes: session.durationMinutes ?? 60 }
+            : undefined
+        }
       />
 
       <div

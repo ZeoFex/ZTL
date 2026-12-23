@@ -20,7 +20,15 @@ type Group = {
   isOwner: boolean;
   members: Array<{ id: string; name: string; isOwner: boolean; isMe: boolean }>;
   liveSession: { roomId: string; hostName: string } | null;
-  tutorClasses: Array<{ roomId: string; subject: string; tutorName: string; scheduledAt: string; live: boolean }>;
+  tutorClasses: Array<{
+    roomId: string;
+    subject: string;
+    tutorName: string;
+    scheduledAt: string;
+    live: boolean;
+    paid: boolean;
+    joined: boolean;
+  }>;
   invites: Array<{
     id: string;
     tutorName: string;
@@ -30,8 +38,122 @@ type Group = {
     durationMinutes: number;
     status: string;
     canCancel: boolean;
+    priceTotal: number | null;
+    shareTotal: number | null;
+    shareCount: number | null;
+    paidCount: number;
+    iPaid: boolean;
+    canPay: boolean;
+    canCounter: boolean;
+    counterPrice: number | null;
   }>;
 };
+
+const cedis = (pesewas: number) =>
+  new Intl.NumberFormat("en-GH", { style: "currency", currency: "GHS" }).format(pesewas / 100);
+
+/** A class the tutor charges for: pay my share, or ask for another price. */
+function PricedClass({
+  groupId,
+  invite,
+  onDone,
+}: {
+  groupId: string;
+  invite: Group["invites"][number];
+  onDone: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [price, setPrice] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const url = `/api/study-groups/${groupId}/invites/${invite.id}`;
+
+  const pay = async () => {
+    setBusy(true);
+    try {
+      const json = await call(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "pay" }),
+      });
+      window.location.href = json.checkoutUrl;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not start payment");
+      setBusy(false);
+    }
+  };
+
+  const counter = async () => {
+    setBusy(true);
+    try {
+      await call(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "counter", priceGhs: Number(price), note: note || undefined }),
+      });
+      toast.success("Sent. The tutor will answer with a new price or accept yours.");
+      setAsking(false);
+      onDone();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!invite.priceTotal || !invite.shareTotal) return null;
+  return (
+    <div className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+      <p>
+        Price {cedis(invite.priceTotal)} for the class, split between {invite.shareCount} members. Your share is{" "}
+        <strong className="text-slate-900">{cedis(invite.shareTotal)}</strong>, including ZTL&apos;s service fee.{" "}
+        {invite.paidCount} of {invite.shareCount} paid.
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {invite.iPaid ? (
+          <span className="font-semibold text-emerald-700">You have paid. You&apos;re in the class.</span>
+        ) : invite.canPay ? (
+          <Button size="sm" className="rounded-lg" disabled={busy} onClick={() => void pay()}>
+            Pay my share
+          </Button>
+        ) : null}
+        {invite.canCounter && !asking ? (
+          <button type="button" className="text-xs text-slate-500 underline" onClick={() => setAsking(true)}>
+            Ask for a different price
+          </button>
+        ) : null}
+      </div>
+      {asking ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1">
+            Total GH₵
+            <input
+              type="number"
+              min={1}
+              step="0.01"
+              className="h-8 w-24 rounded-md border border-slate-200 px-2"
+              value={price}
+              onChange={(event) => setPrice(event.target.value)}
+            />
+          </label>
+          <Input
+            className="h-8 min-w-40 flex-1 text-xs"
+            placeholder="Note for the tutor (optional)"
+            value={note}
+            maxLength={500}
+            onChange={(event) => setNote(event.target.value)}
+          />
+          <Button size="sm" variant="outline" className="rounded-lg" disabled={busy || !(Number(price) > 0)} onClick={() => void counter()}>
+            Send
+          </Button>
+          <button type="button" className="text-xs text-slate-500 underline" onClick={() => setAsking(false)}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 type TutorOption = { id: string; name: string; subjects: string[] };
 
@@ -234,9 +356,13 @@ export default function StudyGroupPage() {
                   <span className="font-medium text-slate-900">{item.subject}</span> with {item.tutorName} ·{" "}
                   {formatDate(item.scheduledAt)}
                 </span>
-                <Link href={`/classroom/${item.roomId}`} className="font-medium text-blue-600">
-                  {item.live ? "Join now" : "Open"}
-                </Link>
+                {item.joined ? (
+                  <Link href={`/classroom/${item.roomId}`} className="font-medium text-blue-600">
+                    {item.live ? "Join now" : "Open"}
+                  </Link>
+                ) : (
+                  <span className="text-xs text-slate-500">Pay your share below to join</span>
+                )}
               </li>
             ))}
           </ul>
@@ -246,7 +372,8 @@ export default function StudyGroupPage() {
       <section className="student-card space-y-3 p-5">
         <h2 className="text-base font-bold text-slate-900">Invite a tutor</h2>
         <p className="text-sm text-slate-500">
-          Stuck on something? Ask a tutor to teach the group. If they accept, everyone in the group gets the class.
+          Stuck on something? Ask a tutor to teach the group. The tutor sets a price for the class and the members
+          split it: each member joins once they pay their share.
         </p>
         <InviteTutor group={group} onDone={load} />
         {group.invites.length > 0 && (
@@ -256,7 +383,10 @@ export default function StudyGroupPage() {
                 <span>
                   <span className="font-medium text-slate-900">{invite.tutorName}</span> · {invite.subject} ·{" "}
                   {formatDate(invite.scheduledAt)}
-                  <span className="block text-xs text-slate-500">Invited by {invite.invitedBy}</span>
+                  <span className="block text-xs text-slate-500">
+                    Invited by {invite.invitedBy}
+                    {invite.counterPrice ? ` · you asked for ${cedis(invite.counterPrice)}` : ""}
+                  </span>
                 </span>
                 <span className="flex items-center gap-2">
                   <span
@@ -290,6 +420,7 @@ export default function StudyGroupPage() {
                     </button>
                   )}
                 </span>
+                <PricedClass groupId={group.id} invite={invite} onDone={load} />
               </li>
             ))}
           </ul>

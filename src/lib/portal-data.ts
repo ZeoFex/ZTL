@@ -1,4 +1,4 @@
-import { isKnownTimeZone, nextOpenHourLabel } from "@/lib/availability";
+import { isKnownTimeZone, nextDatedHourLabel } from "@/lib/availability";
 import { prisma } from "@/lib/prisma";
 import type { PortalSession } from "@/lib/session-card";
 import type { Tutor } from "@/types";
@@ -29,14 +29,18 @@ export async function listApprovedTutors(viewerTimeZone = "UTC"): Promise<Tutor[
     orderBy: { createdAt: "desc" },
   });
 
-  const hours = await prisma.tutorAvailabilitySlot.findMany({
-    where: { tutorId: { in: tutors.map((tutor) => tutor.id) } },
-    select: { tutorId: true, dayOfWeek: true, minutes: true },
+  const hours = await prisma.tutorOpenHour.findMany({
+    where: {
+      tutorId: { in: tutors.map((tutor) => tutor.id) },
+      startsAt: { gte: new Date(Date.now() - 60_000) },
+    },
+    orderBy: { startsAt: "asc" },
+    select: { tutorId: true, startsAt: true },
   });
-  const hoursByTutor = new Map<string, { dayOfWeek: number; minutes: number }[]>();
+  const hoursByTutor = new Map<string, { startsAt: Date }[]>();
   for (const row of hours) {
     const list = hoursByTutor.get(row.tutorId) ?? [];
-    list.push({ dayOfWeek: row.dayOfWeek, minutes: row.minutes });
+    list.push({ startsAt: row.startsAt });
     hoursByTutor.set(row.tutorId, list);
   }
 
@@ -60,9 +64,8 @@ export async function listApprovedTutors(viewerTimeZone = "UTC"): Promise<Tutor[
       reviewCount: profile.reviewCount ?? 0,
       hourlyRate: profile.hourlyRate ?? 0,
       available: (hoursByTutor.get(user.id) ?? []).length > 0,
-      nextOpenHour: nextOpenHourLabel({
-        open: hoursByTutor.get(user.id) ?? [],
-        tutorTimeZone: user.timeZone && isKnownTimeZone(user.timeZone) ? user.timeZone : "UTC",
+      nextOpenHour: nextDatedHourLabel({
+        hours: hoursByTutor.get(user.id) ?? [],
         viewerTimeZone: zone,
       }),
       bio: profile.bio ?? "Verified ZTL tutor.",

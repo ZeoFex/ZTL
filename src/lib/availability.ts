@@ -213,3 +213,124 @@ export function isDueForReminder(scheduledAt: Date, reminderSentAt: Date | null,
 export function isValidSlotMinute(minutes: number) {
   return Number.isInteger(minutes) && minutes >= 0 && minutes <= 23 * 60 && minutes % 60 === 0;
 }
+
+/* ── Dated open hours (picked on the tutor's calendar) ─────────────────── */
+
+/** One bookable hour on a real date. `startsAt` is the UTC instant. */
+export type DatedHour = { startsAt: Date | string; seats?: number };
+
+const HOUR_MS = 60 * 60 * 1000;
+/** How far ahead tutors can open hours, and students can see them. */
+export const CALENDAR_DAYS_AHEAD = 120;
+
+function startMs(hour: DatedHour) {
+  return new Date(hour.startsAt).getTime();
+}
+
+/** The open hour that covers this instant, if any. */
+export function datedHourAt(instant: Date, hours: DatedHour[]) {
+  const at = instant.getTime();
+  return hours.find((hour) => {
+    const start = startMs(hour);
+    return at >= start && at < start + HOUR_MS;
+  });
+}
+
+export function datedHourIsOpen(instant: Date, hours: DatedHour[]) {
+  return Boolean(datedHourAt(instant, hours));
+}
+
+/** Seats for the hour covering `instant`, capped by class size. Null when closed. */
+export function datedHourSeats(instant: Date, hours: DatedHour[], classSize: number) {
+  const hour = datedHourAt(instant, hours);
+  if (!hour) return null;
+  return clampSeats(hour.seats ?? 1, classSize);
+}
+
+export function formatClockLabel(date: Date, timeZone: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+}
+
+/** Open hours that start on `date` in the student's clock, soonest first. */
+export function listDatedSlotsForDate(params: {
+  date: string;
+  studentTimeZone: string;
+  hours: DatedHour[];
+  now?: Date;
+}) {
+  const now = params.now ?? new Date();
+  return params.hours
+    .map((hour) => new Date(hour.startsAt))
+    .filter((start) => start.getTime() >= now.getTime() - 60_000)
+    .filter((start) => viewerDate(start, params.studentTimeZone) === params.date)
+    .sort((a, b) => a.getTime() - b.getTime())
+    .map((start) => ({
+      label: formatClockLabel(start, params.studentTimeZone),
+      scheduledAt: start.toISOString(),
+    }));
+}
+
+/** Dates (YYYY-MM-DD in the viewer's clock) that still have an open hour. */
+export function datesWithOpenHours(hours: DatedHour[], timeZone: string, now = new Date()) {
+  const dates = new Set<string>();
+  for (const hour of hours) {
+    const start = new Date(hour.startsAt);
+    if (start.getTime() < now.getTime() - 60_000) continue;
+    dates.add(viewerDate(start, timeZone));
+  }
+  return [...dates].sort();
+}
+
+/** First bookable hour in the viewer's clock. */
+export function nextDatedHourLabel(params: {
+  hours: DatedHour[];
+  viewerTimeZone: string;
+  now?: Date;
+}) {
+  const now = params.now ?? new Date();
+  const zone = isKnownTimeZone(params.viewerTimeZone) ? params.viewerTimeZone : "UTC";
+  const next = params.hours
+    .map((hour) => new Date(hour.startsAt))
+    .filter((start) => start.getTime() >= now.getTime() - 60_000)
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+  if (!next) return "No open hours";
+  const today = viewerDate(now, zone);
+  const day = viewerDate(next, zone);
+  const label = formatClockLabel(next, zone);
+  if (day === today) return `Today, ${label}`;
+  if (day === shiftViewerDate(today, 1, zone)) return `Tomorrow, ${label}`;
+  const when = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(next);
+  return `${when}, ${label}`;
+}
+
+/** Weekday (0 = Sunday) of a YYYY-MM-DD date. */
+export function weekdayOfDate(dateStr: string) {
+  const [year, month, day] = dateStr.split("-").map((value) => Number(value));
+  return new Date(Date.UTC(year, month - 1, day, 12)).getUTCDay();
+}
+
+/** The tutor's default hours for that date's weekday. */
+export function defaultHoursForDate(dateStr: string, defaults: OpenSlot[]) {
+  const weekday = weekdayOfDate(dateStr);
+  return defaults
+    .filter((slot) => slot.dayOfWeek === weekday)
+    .sort((a, b) => a.minutes - b.minutes)
+    .map((slot) => ({ minutes: slot.minutes, seats: slot.seats ?? 1 }));
+}
+
+export function isValidDateString(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map((part) => Number(part));
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}

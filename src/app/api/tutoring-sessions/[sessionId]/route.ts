@@ -4,6 +4,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { getAppBaseUrl } from "@/lib/app-url";
 import { assertHourIsOpen } from "@/lib/booking-hours";
+import { tutorMissedConfirm } from "@/lib/lesson-plan";
 import { buildSessionIcs } from "@/lib/calendar-ics";
 import { buildBookingChangedEmail } from "@/lib/email/booking";
 import { sendEmail } from "@/lib/email/transport";
@@ -347,9 +348,14 @@ export async function PATCH(
       });
     }
 
-    await refundCancelledClass({ sessionId: session.id, cancelledBy: "student", studentId: userId }).catch(
-      (error) => reportError("cancel-refund", error)
-    );
+    // The tutor did not confirm 15 minutes before: the student leaves for free, with no penalty to the tutor.
+    const freeExit = tutorMissedConfirm(session);
+    await refundCancelledClass({
+      sessionId: session.id,
+      cancelledBy: freeExit ? "tutor" : "student",
+      studentId: userId,
+      ...(freeExit ? { penalize: false } : {}),
+    }).catch((error) => reportError("cancel-refund", error));
 
     try {
       if (wholeSession) {
