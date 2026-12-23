@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { sendReceivedEmail } from "@/lib/email/received";
 import { prisma } from "@/lib/prisma";
 import {
   generateRecordingAccessCode,
@@ -76,6 +77,12 @@ export async function POST(
       status: "PENDING",
       accessCode,
     },
+  });
+
+  await sendReceivedEmail({
+    to: session.user.email,
+    name: session.user.name,
+    item: { kind: "recording-download", className: recording.tutoringSession.title?.trim() || recording.tutoringSession.subject?.trim() || "your class" },
   });
 
   return NextResponse.json({

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { resolveClassroomActor } from "@/lib/classroom-connection";
+import { sendReceivedEmail } from "@/lib/email/received";
 import { sendEmail } from "@/lib/email/transport";
 import { linkedAccountUserId } from "@/lib/record-attendance";
 import { prisma } from "@/lib/prisma";
@@ -66,11 +67,23 @@ export async function POST(
         sendEmail({
           channel: "support",
           to: admin.email,
-          subject: `ZTL — Class report: ${data.reason}`,
+          subject: `[ZTL] Class report: ${data.reason}`,
           text: `${actor.name} reported ${data.targetName} in ${title}.\nReason: ${data.reason}\n${details ?? ""}`,
         }).catch((error) => reportError("session-report-email", error))
       )
     );
+
+    if (linkedUserId) {
+      const reporter = await prisma.user.findUnique({
+        where: { id: linkedUserId },
+        select: { email: true, name: true },
+      });
+      await sendReceivedEmail({
+        to: reporter?.email,
+        name: reporter?.name,
+        item: { kind: "report", targetName: data.targetName, className: title },
+      });
+    }
 
     return NextResponse.json({ ok: true });
   } catch (error) {

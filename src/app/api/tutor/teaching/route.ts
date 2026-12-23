@@ -3,6 +3,7 @@ import { ZodError, z } from "zod";
 import { auth } from "@/auth";
 import { MAX_TUTOR_SUBJECTS } from "@/lib/constants/programmes";
 import { tutorRequiresRecommendation } from "@/lib/constants/registration";
+import { sendReceivedEmail } from "@/lib/email/received";
 import { prisma } from "@/lib/prisma";
 import type { TutorVerificationStatus } from "@/generated/prisma";
 
@@ -109,6 +110,15 @@ export async function POST(request: Request) {
         })),
       }),
     ]);
+
+    // Sent once, when the application is complete and waiting for our review.
+    if (onboardingComplete) {
+      await sendReceivedEmail({
+        to: session.user.email,
+        name: session.user.name,
+        item: { kind: "tutor-documents" },
+      });
+    }
 
     return NextResponse.json({
       success: true,

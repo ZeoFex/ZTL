@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireReader } from "@/lib/library-auth";
 import { latestRequest, REQUEST_TEXT_MAX, REQUEST_TEXT_MIN, requestUsable } from "@/lib/library";
+import { sendReceivedEmail } from "@/lib/email/received";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     return NextResponse.json({ error: "Admins can download without a request" }, { status: 400 });
   }
   const { slug } = await params;
-  const book = await prisma.libraryBook.findFirst({ where: { slug, published: true }, select: { id: true } });
+  const book = await prisma.libraryBook.findFirst({ where: { slug, published: true }, select: { id: true, title: true } });
   if (!book) return NextResponse.json({ error: "Book not found" }, { status: 404 });
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
@@ -42,6 +43,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     data: {
       bookId: book.id,
       requesterId: reader.id,
+      reason: parsed.data.reason,
+      intendedUse: parsed.data.intendedUse,
+    },
+  });
+  await sendReceivedEmail({
+    to: reader.email,
+    name: reader.name,
+    item: {
+      kind: "library-download",
+      bookTitle: book.title,
       reason: parsed.data.reason,
       intendedUse: parsed.data.intendedUse,
     },

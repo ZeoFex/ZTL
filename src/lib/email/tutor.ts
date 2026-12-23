@@ -57,7 +57,7 @@ ${loginPage}
 Regards,
 ZTL Admin`;
 
-    return { subject: "ZTL — Your tutor application was approved", body };
+    return { subject: "[ZTL] Your tutor application was approved", body };
   }
 
   const body = `Hello ${params.tutorName},
@@ -69,7 +69,7 @@ If you believe this was a mistake, contact support or re-apply with updated docu
 Regards,
 ZTL Admin`;
 
-  return { subject: "ZTL — Tutor application update", body };
+  return { subject: "[ZTL] Tutor application update", body };
 }
 
 export async function sendTutorDecisionEmail(params: {
@@ -119,7 +119,7 @@ Regards,
 ZTL`;
 
   return {
-    subject: `ZTL — Tutor ready for final approval: ${params.tutorName}`,
+    subject: `[ZTL] Tutor ready for final approval: ${params.tutorName}`,
     body,
   };
 }

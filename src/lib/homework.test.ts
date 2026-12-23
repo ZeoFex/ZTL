@@ -54,7 +54,7 @@ test("lesson report email escapes text and shows the numbers", () => {
       homework: [{ title: "Exercise 4B", dueAt: new Date("2026-12-20T18:00:00Z") }],
     },
   });
-  assert.equal(email.subject, "Amy's Maths lesson report");
+  assert.equal(email.subject, "[ZTL] Amy's Maths lesson report");
   assert.ok(email.html.includes("Mrs &lt;Owusu&gt;"));
   assert.ok(email.html.includes("&lt;b&gt;equations"));
   assert.ok(email.text.includes("3 of 4 right"));

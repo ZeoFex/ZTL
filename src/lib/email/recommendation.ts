@@ -40,7 +40,7 @@ ZTL Admin`;
   `.trim();
 
   return {
-    subject: `ZTL — Recommendation request for ${params.tutorFullName}`,
+    subject: `[ZTL] Recommendation request for ${params.tutorFullName}`,
     text,
     html,
   };

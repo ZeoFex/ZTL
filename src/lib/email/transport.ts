@@ -1,9 +1,32 @@
 import nodemailer from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
+import { BRAND_EMAIL } from "@/lib/brand";
+
+/** Where replies to any ZTL email go. Sending still uses the SMTP mailbox. */
+export function getReplyTo() {
+  return (process.env.EMAIL_REPLY_TO ?? "").trim() || BRAND_EMAIL;
+}
+
+/** Every ZTL email subject starts with [ZTL], so the shared inboxes can label it. */
+export function taggedSubject(subject: string) {
+  const trimmed = subject.trim();
+  if (trimmed.startsWith("[ZTL]")) return trimmed;
+  return `[ZTL] ${trimmed.replace(/^ZTL\s*[—–:-]\s*/, "")}`;
+}
+
+/**
+ * Sender for emails people are invited to answer (the "we received it" ones):
+ * the support address itself, so a reply is natural. Needs "Send mail as"
+ * support@zeofex.com on the sending Google mailbox.
+ */
+export function getSupportFrom() {
+  return (process.env.EMAIL_SUPPORT_FROM ?? "").trim() || `ZTL Support <${getReplyTo()}>`;
+}
 
 export type EmailChannel = "welcome" | "support";
 
-const DEFAULT_FROM = "ZTL Support <support@zeohost.store>";
+/** Automatic emails come from noreply@zeofex.com; replies go to support (see getReplyTo). */
+const DEFAULT_FROM = "ZTL <noreply@zeofex.com>";
 
 type ChannelConfig = {
   user: string;
@@ -29,7 +52,7 @@ function channelConfig(channel: EmailChannel): ChannelConfig {
       from: (
         process.env.SMTP_FROM_WELCOME ??
         process.env.SMTP_FROM ??
-        "ZTL <welcome@zeohost.store>"
+        DEFAULT_FROM
       ).trim(),
     };
   }
@@ -52,6 +75,10 @@ function channelConfig(channel: EmailChannel): ChannelConfig {
 function resolveSmtpEndpoint(user: string) {
   const configuredHost = (process.env.SMTP_HOST ?? "").trim().toLowerCase();
   const isZeohostMailbox = user.toLowerCase().endsWith("@zeohost.store");
+  // zeofex.com mail is Google Workspace: send through Gmail with an app password.
+  if (!configuredHost && user.toLowerCase().endsWith("@zeofex.com")) {
+    return { host: "smtp.gmail.com", port: 465, secure: true, useGmailService: true };
+  }
   const staleGmailHost =
     !configuredHost ||
     configuredHost === "smtp.gmail.com" ||
@@ -119,8 +146,7 @@ export function getEmailFrom(channel: EmailChannel = "support") {
   const match = config.from.match(/<([^>]+)>/);
   const address =
     match?.[1]?.trim() || (config.from.includes("@") ? config.from.trim() : config.user);
-  const label = channel === "support" ? "ZTL Support" : "ZTL";
-  return `${label} <${address}>`;
+  return `ZTL <${address}>`;
 }
 
 export async function sendEmail(params: {
@@ -131,10 +157,12 @@ export async function sendEmail(params: {
   /** welcome = account/login; support = bookings, recovery, ops */
   channel?: EmailChannel;
   attachments?: { filename: string; content: string; contentType: string }[];
+  /** Override the sender, e.g. getSupportFrom() for emails meant to be answered. */
+  from?: string;
 }) {
   const channel = params.channel ?? "support";
   const transport = createTransport(channel);
-  const from = getEmailFrom(channel);
+  const from = params.from ?? getEmailFrom(channel);
 
   if (!transport) {
     console.warn(
@@ -147,8 +175,9 @@ export async function sendEmail(params: {
 
   await transport.sendMail({
     from,
+    replyTo: getReplyTo(),
     to: params.to,
-    subject: params.subject,
+    subject: taggedSubject(params.subject),
     text: params.text,
     html: params.html ?? params.text.replace(/\n/g, "<br>"),
     attachments: params.attachments?.map((file) => ({
