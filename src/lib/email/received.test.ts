@@ -5,7 +5,8 @@ import { getEmailFrom, getReplyTo, getSupportFrom } from "./transport";
 
 test("received emails say what came in and where to get help", () => {
   const report = buildReceivedEmail({ name: "Ama", item: { kind: "report", targetName: "Guest 2", className: "Maths" } });
-  assert.equal(report.subject, "We received your report");
+  assert.equal(report.subject, "ZTL — We received your report");
+  assert.match(report.text, /sent from: Class report/);
   assert.match(report.text, /Hello Ama/);
   assert.match(report.text, /Guest 2 in Maths/);
   assert.match(report.text, /support@zeofex\.com/);

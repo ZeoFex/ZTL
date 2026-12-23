@@ -20,11 +20,19 @@ function escapeHtml(value: string) {
     .replace(/'/g, "&#39;");
 }
 
+/** Which ZTL page the message came from, so support can tell at a glance. */
+const SOURCE: Record<Received["kind"], string> = {
+  report: "Class report",
+  "tutor-documents": "Tutor application",
+  "recording-download": "Recording download request",
+  "library-download": "Library download request",
+};
+
 function content(item: Received): { subject: string; lines: string[] } {
   switch (item.kind) {
     case "report":
       return {
-        subject: "We received your report",
+        subject: "ZTL — We received your report",
         lines: [
           `Thank you for telling us. We received your report about ${item.targetName} in ${item.className}.`,
           "Someone from our team will look into it and get back to you as soon as possible. We do not tell the person you reported who sent it.",
@@ -33,7 +41,7 @@ function content(item: Received): { subject: string; lines: string[] } {
       };
     case "tutor-documents":
       return {
-        subject: "We received your tutor documents",
+        subject: "ZTL — We received your tutor documents",
         lines: [
           "Thank you for applying to teach on ZTL. We received your verification documents.",
           item.awaitingRecommendation
@@ -43,7 +51,7 @@ function content(item: Received): { subject: string; lines: string[] } {
       };
     case "recording-download":
       return {
-        subject: "We received your download request",
+        subject: "ZTL — We received your download request",
         lines: [
           `We received your request to download the recording of ${item.className}.`,
           "An admin will review it. You can see whether it has been approved on the recording page in ZTL.",
@@ -51,7 +59,7 @@ function content(item: Received): { subject: string; lines: string[] } {
       };
     case "library-download":
       return {
-        subject: `We received your request for “${item.bookTitle}”`,
+        subject: `ZTL — We received your request for “${item.bookTitle}”`,
         lines: [
           `We received your request to download “${item.bookTitle}” from the ZTL Library.`,
           `Why you need a copy: ${item.reason}`,
@@ -65,7 +73,7 @@ function content(item: Received): { subject: string; lines: string[] } {
 export function buildReceivedEmail(params: { name?: string | null; item: Received }) {
   const { subject, lines } = content(params.item);
   const greeting = `Hello ${params.name?.trim() || "there"},`;
-  const footer = `This is an automatic message from ZTL. If you need help, reply to this email or write to ${BRAND_EMAIL}.`;
+  const footer = `This is an automatic message from ZTL (Zeofex Teaching and Learning), sent from: ${SOURCE[params.item.kind]}. If you need help, reply to this email or write to ${BRAND_EMAIL}.`;
 
   const text = [greeting, "", ...lines.flatMap((line) => [line, ""]), "Regards,", "ZTL", "", footer].join("\n");
 
