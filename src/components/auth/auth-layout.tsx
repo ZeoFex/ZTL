@@ -41,7 +41,7 @@ export function AuthLayout({
             }
           >
             <div className="mb-6 flex justify-center lg:mb-0 lg:hidden">
-              <Logo href="/" size="md" className="justify-center" />
+              <Logo href="/" size="md" className="justify-center" onLight />
             </div>
 
             <h1

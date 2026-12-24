@@ -12,6 +12,8 @@ interface LogoProps {
   size?: LogoSize;
   variant?: LogoVariant;
   inverted?: boolean;
+  /** Always draw the dark logo: for panels that stay light in dark mode (sign-in pages). */
+  onLight?: boolean;
   className?: string;
   markClassName?: string;
   priority?: boolean;
@@ -32,10 +34,12 @@ const sizeConfig = {
 export function ZtlMarkSvg({
   className,
   inverted = false,
+  onLight = false,
   title,
 }: {
   className?: string;
   inverted?: boolean;
+  onLight?: boolean;
   title?: string;
 }) {
   // Dark cap on light pages, white cap in dark mode (owner asked 2026-12-23).
@@ -44,7 +48,7 @@ export function ZtlMarkSvg({
   return (
     <svg
       viewBox={ZTL_MARK.viewBox}
-      className={cn(!inverted && "text-[#161616] dark:text-white", className)}
+      className={cn(!inverted && (onLight ? "text-[#161616]" : "text-[#161616] dark:text-white"), className)}
       role={title ? "img" : undefined}
       aria-hidden={title ? undefined : true}
     >
@@ -86,15 +90,18 @@ function LogoMark({
   size,
   className,
   inverted = false,
+  onLight = false,
 }: {
   size: LogoSize;
   className?: string;
   inverted?: boolean;
+  onLight?: boolean;
 }) {
   return (
     <ZtlMarkSvg
       className={cn("ztl-logo-mark shrink-0", sizeConfig[size].mark, className)}
       inverted={inverted}
+      onLight={onLight}
     />
   );
 }
@@ -103,10 +110,12 @@ function LogoWordmark({
   size,
   stacked = false,
   inverted = false,
+  onLight = false,
 }: {
   size: LogoSize;
   stacked?: boolean;
   inverted?: boolean;
+  onLight?: boolean;
 }) {
   const config = sizeConfig[size];
 
@@ -122,7 +131,9 @@ function LogoWordmark({
           "font-extrabold leading-none tracking-tight",
           inverted
             ? "text-white"
-            : "text-slate-900 dark:text-slate-50",
+            : onLight
+              ? "text-slate-900"
+              : "text-slate-900 dark:text-slate-50",
           config.word
         )}
       >
@@ -137,6 +148,7 @@ export function Logo({
   size = "md",
   variant = "full",
   inverted = false,
+  onLight = false,
   className,
   markClassName,
 }: LogoProps) {
@@ -145,13 +157,13 @@ export function Logo({
   const config = sizeConfig[size];
   const content =
     variant === "wordmark" ? (
-      <LogoWordmark size={size} inverted={inverted} />
+      <LogoWordmark size={size} inverted={inverted} onLight={onLight} />
     ) : variant === "mark" ? (
-      <LogoMark size={size} className={markClassName} inverted={inverted} />
+      <LogoMark size={size} className={markClassName} inverted={inverted} onLight={onLight} />
     ) : (
       <span className={cn("inline-flex items-center", config.gap)}>
-        <LogoMark size={size} className={markClassName} inverted={inverted} />
-        <LogoWordmark size={size} inverted={inverted} stacked={variant === "stacked"} />
+        <LogoMark size={size} className={markClassName} inverted={inverted} onLight={onLight} />
+        <LogoWordmark size={size} inverted={inverted} onLight={onLight} stacked={variant === "stacked"} />
       </span>
     );
 
