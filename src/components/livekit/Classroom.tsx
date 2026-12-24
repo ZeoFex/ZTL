@@ -39,6 +39,7 @@ import {
 } from "@/lib/media-device-error";
 import { BRAND_NAME } from "@/lib/brand";
 import { playJoinChime, unlockJoinChime } from "@/lib/join-chime";
+import { useSession as useAuthSession } from "next-auth/react";
 import { dashboardForRole } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -802,14 +803,18 @@ export function Classroom({
   const [away, setAway] = useState(false);
   const leavingRef = useRef(false);
 
+  const { data: authSession } = useAuthSession();
+  const accountRole = authSession?.user?.role;
   const exitClass = useCallback(() => {
     const path = session.guest
       ? "/"
-      : session.participantRole === "tutor"
-        ? dashboardForRole("TUTOR")
-        : dashboardForRole("STUDENT");
+      : accountRole === "HOST"
+        ? dashboardForRole("HOST")
+        : session.participantRole === "tutor"
+          ? dashboardForRole("TUTOR")
+          : dashboardForRole("STUDENT");
     router.push(path);
-  }, [router, session.guest, session.participantRole]);
+  }, [router, session.guest, session.participantRole, accountRole]);
 
   const meetingIsClosed = useCallback(async () => {
     const res = await fetch(`/api/classroom/${session.roomId}`, { credentials: "same-origin" });

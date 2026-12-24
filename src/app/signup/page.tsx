@@ -24,6 +24,10 @@ export default function SignupChooserPage() {
   }, [session?.user?.email, session?.user?.role]);
 
   const continueSignup = () => {
+    if (role === "host") {
+      router.push(routes.signupHost);
+      return;
+    }
     if (role !== "student") {
       router.push(routes.signupTutor);
       return;
@@ -45,7 +49,7 @@ export default function SignupChooserPage() {
       highlightWord="live classes"
     >
       <div className="space-y-4">
-        <AuthRoleSelector value={role} onChange={setRole} />
+        <AuthRoleSelector value={role} onChange={setRole} includeHost />
 
         <button type="button" className="auth-primary-btn" onClick={continueSignup}>
           Continue

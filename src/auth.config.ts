@@ -9,7 +9,7 @@ import { getAuthSecret } from "@/lib/auth-env";
 
 syncAuthUrlForDeployment();
 
-type AppRole = "STUDENT" | "TUTOR" | "ADMIN";
+type AppRole = "STUDENT" | "TUTOR" | "ADMIN" | "HOST";
 type AppAdminTier = "SUPERADMIN" | "SUBADMIN";
 
 /**

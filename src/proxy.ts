@@ -15,7 +15,7 @@ import {
   shouldRedirectSignupPath,
 } from "@/lib/routes";
 
-type AppRole = "STUDENT" | "TUTOR" | "ADMIN";
+type AppRole = "STUDENT" | "TUTOR" | "ADMIN" | "HOST";
 type AppAdminTier = "SUPERADMIN" | "SUBADMIN";
 
 interface TokenWithRole {
@@ -106,6 +106,7 @@ export async function proxy(req: NextRequest) {
   const isProtected =
     pathname.startsWith(routes.student.root) ||
     pathname.startsWith(routes.tutor.root) ||
+    pathname.startsWith(routes.host.root) ||
     pathname.startsWith(routes.admin.root);
 
   if (isProtected && !isLoggedIn) {
@@ -149,6 +150,8 @@ export const config = {
   matcher: [
     "/student/:path*",
     "/tutor/:path*",
+    "/host",
+    "/host/:path*",
     "/admin",
     "/admin/:path*",
     "/classroom/:path*",

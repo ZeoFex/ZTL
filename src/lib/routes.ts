@@ -10,6 +10,7 @@ export const routes = {
   signup: "/signup",
   signupStudent: "/signup/student",
   signupTutor: "/signup/tutor",
+  signupHost: "/signup/host",
   student: {
     dashboard: "/student/dashboard",
     classes: "/student/classes",
@@ -39,6 +40,12 @@ export const routes = {
     onboarding: "/tutor/onboarding",
     root: "/tutor",
   },
+  host: {
+    dashboard: "/host/dashboard",
+    courses: "/host/courses",
+    settings: "/host/settings",
+    root: "/host",
+  },
   admin: {
     dashboard: "/admin/dashboard",
     verification: "/admin/verification",
@@ -56,6 +63,8 @@ export function dashboardForRole(role: Role) {
       return routes.admin.dashboard;
     case "TUTOR":
       return routes.tutor.dashboard;
+    case "HOST":
+      return routes.host.dashboard;
     case "STUDENT":
     default:
       return routes.student.dashboard;
@@ -84,6 +93,7 @@ const authOnlyPaths = [
   routes.signup,
   routes.signupStudent,
   routes.signupTutor,
+  routes.signupHost,
   routes.forgotPassword,
   routes.adminSetup,
   "/reset-password",
@@ -120,6 +130,9 @@ export function safeCallbackForRole(
   ) {
     return null;
   }
+  if (callbackUrl.startsWith(routes.host.root) && role !== "HOST" && role !== "ADMIN") {
+    return null;
+  }
   if (
     callbackUrl.startsWith(routes.student.root) &&
     role !== "STUDENT" &&
@@ -139,17 +152,26 @@ export function shouldRedirectSignupPath(pathname: string, role: Role) {
   if (pathname.startsWith(routes.signupTutor) && role === "TUTOR") {
     return true;
   }
+  if (pathname.startsWith(routes.signupHost) && role === "HOST") {
+    return true;
+  }
   return false;
 }
 
 export function roleAllowedOnPath(pathname: string, role: Role) {
   if (pathname.startsWith(routes.admin.root)) return role === "ADMIN";
   if (pathname.startsWith(routes.tutor.root)) return role === "TUTOR" || role === "ADMIN";
+  if (pathname.startsWith(routes.host.root)) return role === "HOST" || role === "ADMIN";
   if (pathname.startsWith(routes.student.root)) {
     return role === "STUDENT" || role === "ADMIN";
   }
   if (pathname.startsWith("/classroom")) {
-    return role === "STUDENT" || role === "TUTOR" || role === "ADMIN";
+    return role === "STUDENT" || role === "TUTOR" || role === "HOST" || role === "ADMIN";
   }
   return true;
+}
+
+/** Roles that run a class (the host seat in the classroom). */
+export function teachesClasses(role: Role | null | undefined) {
+  return role === "TUTOR" || role === "HOST";
 }

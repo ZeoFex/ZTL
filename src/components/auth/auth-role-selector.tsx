@@ -1,20 +1,23 @@
 "use client";
 
-import { GraduationCap, Presentation } from "lucide-react";
+import { GraduationCap, Landmark, Presentation } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type AuthRole = "student" | "tutor";
+export type AuthRole = "student" | "tutor" | "host";
 
 interface AuthRoleSelectorProps {
   value: AuthRole;
   onChange: (role: AuthRole) => void;
   label?: string;
+  /** Show the lecturer (Host) choice. Only the sign-up page needs it. */
+  includeHost?: boolean;
 }
 
 export function AuthRoleSelector({
   value,
   onChange,
   label,
+  includeHost = false,
 }: AuthRoleSelectorProps) {
   return (
     <div className="space-y-3">
@@ -32,6 +35,17 @@ export function AuthRoleSelector({
           icon={Presentation}
           title="I'm a Tutor"
         />
+        {includeHost ? (
+          <div className="col-span-2">
+            <RoleCard
+              selected={value === "host"}
+              onClick={() => onChange("host")}
+              icon={Landmark}
+              title="I'm a lecturer or teacher"
+              detail="Run your own classes and courses with your school email"
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -42,18 +56,20 @@ function RoleCard({
   onClick,
   icon: Icon,
   title,
+  detail,
 }: {
   selected: boolean;
   onClick: () => void;
   icon: typeof GraduationCap;
   title: string;
+  detail?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        "flex items-center gap-3 rounded-xl border-2 px-4 py-4 text-left transition-all",
+        "flex w-full items-center gap-3 rounded-xl border-2 px-4 py-4 text-left transition-all",
         selected
           ? "border-[#0066CC] bg-[#EFF6FF] shadow-sm"
           : "border-slate-200 bg-white hover:border-slate-300"
@@ -77,6 +93,9 @@ function RoleCard({
         )}
       >
         {title}
+        {detail ? (
+          <span className="mt-0.5 block text-xs font-normal text-slate-500">{detail}</span>
+        ) : null}
       </span>
     </button>
   );

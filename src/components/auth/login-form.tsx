@@ -58,6 +58,15 @@ export function LoginForm({ portal = "default" }: { portal?: LoginPortal }) {
     );
   }, [session?.user?.email, session?.user?.role]);
 
+  useEffect(() => {
+    const verified = new URLSearchParams(window.location.search).get("verified");
+    if (verified === "host") {
+      toast.success("Your school email is confirmed. Sign in to start.", { id: "host-verified" });
+    } else if (verified === "exists") {
+      toast.message("This email already has an account. Sign in.", { id: "host-verified" });
+    }
+  }, []);
+
   // If an admin session already exists on the admin login page, leave immediately.
   useEffect(() => {
     if (!session?.user?.role) return;

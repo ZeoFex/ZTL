@@ -18,6 +18,8 @@ export async function resolvePostLoginPath(
       return adminDashboardPath(adminTier);
     case "STUDENT":
       return routes.student.dashboard;
+    case "HOST":
+      return routes.host.dashboard;
     case "TUTOR":
     default: {
       if (role !== "TUTOR") {

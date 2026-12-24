@@ -47,7 +47,7 @@ export function canWatchRecording(args: {
   participantIds?: string[];
 }) {
   if (args.role === "ADMIN") return true;
-  if (args.role === "TUTOR") return args.userId === args.tutorId;
+  if (args.role === "TUTOR" || args.role === "HOST") return args.userId === args.tutorId;
   if (args.role === "STUDENT") {
     return (
       args.userId === args.studentId ||
@@ -79,7 +79,7 @@ export async function listRecordingsForUser(args: {
             ],
           },
         }
-      : args.role === "TUTOR"
+      : args.role === "TUTOR" || args.role === "HOST"
         ? { tutoringSession: { tutorId: args.userId } }
         : {};
 
