@@ -38,3 +38,13 @@ test("accepts other academic domains", () => {
   assert.equal(us.ok, true);
   if (us.ok) assert.equal(us.schoolDomain, "mit.edu");
 });
+
+test("owner's extra emails pass, plus-addresses included", async () => {
+  const { isExtraHostEmail } = await import("./school-email");
+  assert.equal(isExtraHostEmail("Owner@Gmail.com", "owner@gmail.com"), true);
+  assert.equal(isExtraHostEmail("owner+host@gmail.com", "owner@gmail.com"), true);
+  assert.equal(isExtraHostEmail("other@gmail.com", "owner@gmail.com"), false);
+  assert.equal(isExtraHostEmail("owner@gmail.com", ""), false);
+  const result = checkSchoolEmail("owner+host@gmail.com", "owner@gmail.com");
+  assert.equal(result.ok, true);
+});

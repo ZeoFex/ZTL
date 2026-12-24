@@ -111,7 +111,7 @@ export default function HostSignupPage() {
   };
 
   const formReady =
-    school?.ok === true &&
+    email.includes("@") &&
     title &&
     firstName.trim() &&
     lastName.trim() &&
@@ -182,9 +182,9 @@ export default function HostSignupPage() {
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {school.schoolName}
               </p>
-            ) : school && !school.ok ? (
-              <p className="mt-1 text-xs text-destructive">{school.error}</p>
-            ) : null}
+            ) : (
+              <p className="mt-1 text-xs text-slate-500">Use the email your school gave you.</p>
+            )}
           </div>
           <div className="grid gap-2.5 sm:grid-cols-[120px_1fr_1fr]">
             <div>
