@@ -144,7 +144,7 @@ export async function verifyClassroomAccess(
       return { allowed: false, status: 403, error: "Only members of this study group can join" };
     }
   } else if (userId === session.tutorId) {
-    if (userRole !== "TUTOR" && userRole !== "ADMIN") {
+    if (userRole !== "TUTOR" && userRole !== "HOST" && userRole !== "ADMIN") {
       return { allowed: false, status: 403, error: "Only the assigned tutor can join as host" };
     }
     participantRole = "tutor";

@@ -9,13 +9,13 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (session.user.role !== "TUTOR" && session.user.role !== "ADMIN") {
+  if (session.user.role !== "TUTOR" && session.user.role !== "HOST" && session.user.role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const sessions = await prisma.tutoringSession.findMany({
     where:
-      session.user.role === "TUTOR"
+      session.user.role !== "ADMIN"
         ? {
             tutorId: session.user.id,
             status: { in: ["COMPLETED", "ACTIVE"] },

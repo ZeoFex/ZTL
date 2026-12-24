@@ -25,7 +25,7 @@ import type { RecordingListItem } from "@/lib/recordings";
 import { formatDate } from "@/lib/utils";
 
 interface RecordingsLibraryProps {
-  mode: "student" | "tutor" | "admin";
+  mode: "student" | "tutor" | "admin" | "host";
   allowUpload?: boolean;
 }
 
@@ -271,6 +271,8 @@ export function RecordingsLibrary({
               ? "When your tutor records a live lesson, it will show up here to watch later."
               : mode === "admin"
                 ? "Live lesson recordings from every tutor and student will show up here."
+                : mode === "host"
+                  ? "Press Record in a live class. When you stop, the video is saved here and in the course for your students."
                 : "Press Record during a live lesson. When you stop, the video is saved here for you and your student."}
           </p>
         </div>
@@ -293,11 +295,13 @@ export function RecordingsLibrary({
                     {item.subject || item.sessionTitle || "Lesson"} ·{" "}
                     {formatDate(item.scheduledAt)}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {mode === "student"
-                      ? `Tutor: ${item.tutorName}`
-                      : `Student: ${item.studentName} · Tutor: ${item.tutorName}`}
-                  </p>
+                  {mode === "host" ? null : (
+                    <p className="mt-1 text-xs text-slate-500">
+                      {mode === "student"
+                        ? `Tutor: ${item.tutorName}`
+                        : `Student: ${item.studentName} · Tutor: ${item.tutorName}`}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2">

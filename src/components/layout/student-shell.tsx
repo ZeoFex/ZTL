@@ -16,6 +16,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/student/messages": "Messages",
   "/student/materials": "Study materials",
   "/student/lectures": "Lectures",
+  "/student/courses": "Courses",
   "/student/settings": "Settings",
 };
 

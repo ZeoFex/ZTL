@@ -13,6 +13,7 @@ export async function GET() {
   if (
     session.user.role !== "STUDENT" &&
     session.user.role !== "TUTOR" &&
+    session.user.role !== "HOST" &&
     session.user.role !== "ADMIN"
   ) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (session.user.role !== "TUTOR" && session.user.role !== "ADMIN") {
+  if (session.user.role !== "TUTOR" && session.user.role !== "HOST" && session.user.role !== "ADMIN") {
     return NextResponse.json({ error: "Only tutors or admins can upload recordings" }, { status: 403 });
   }
 
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
     }
 
     if (
-      session.user.role === "TUTOR" &&
+      session.user.role !== "ADMIN" &&
       tutoringSession.tutorId !== session.user.id
     ) {
       return NextResponse.json(

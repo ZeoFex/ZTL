@@ -26,7 +26,8 @@ export async function GET(
     return NextResponse.json({ error: "Recording not found" }, { status: 404 });
   }
 
-  if (session.user.role === "ADMIN") {
+  // Hosts own the recordings of their own classes (Host terms), so no approval step.
+  if (session.user.role === "ADMIN" || session.user.role === "HOST") {
     return NextResponse.json({
       ok: true,
       downloadUrl: recording.fileUrl,

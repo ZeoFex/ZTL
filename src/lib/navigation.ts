@@ -29,6 +29,7 @@ export const studentNav: NavItemConfig[] = [
   { href: "/student/tutors", label: "Tutors", icon: "users" },
   { href: "/student/homework", label: "Homework", icon: "clipboard-list" },
   { href: "/student/groups", label: "Study groups", icon: "users" },
+  { href: "/student/courses", label: "Courses", icon: "book-open" },
   { href: "/student/payments", label: "Payments", icon: "credit-card" },
   { href: "/student/messages", label: "Messages", icon: "message-square" },
   { href: "/student/materials", label: "Materials", icon: "file-text" },
@@ -52,6 +53,13 @@ export const tutorNav: NavItemConfig[] = [
   { href: "/tutor/lectures", label: "Lectures", icon: "video" },
   { href: "/tutor/recordings", label: "Recordings", icon: "video" },
   { href: "/tutor/settings", label: "Settings", icon: "settings" },
+];
+
+export const hostNav: NavItemConfig[] = [
+  { href: "/host/dashboard", label: "Classes", icon: "layout-dashboard" },
+  { href: "/host/courses", label: "Courses", icon: "book-open" },
+  { href: "/host/recordings", label: "Recordings", icon: "video" },
+  { href: "/host/settings", label: "Settings", icon: "settings" },
 ];
 
 export const adminNav: NavItemConfig[] = [
