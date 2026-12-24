@@ -17,7 +17,7 @@ export function AuthBrandPanel({
       <div className="auth-brand-waves pointer-events-none absolute inset-0" aria-hidden />
 
       <div className="relative z-10 flex flex-1 flex-col p-10 xl:p-12">
-        <Logo href="/" size="lg" className="w-fit" />
+        <Logo href="/" size="lg" className="w-fit" onLight />
 
         <div className="flex flex-1 items-center">
           <h2 className="max-w-md text-4xl font-bold leading-tight tracking-tight text-[#0B4F8A] xl:text-[2.75rem]">
