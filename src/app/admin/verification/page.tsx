@@ -235,7 +235,7 @@ export default function AdminVerificationPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Action failed");
-      toast.success("Tutor approved — they can now access their dashboard");
+      toast.success("Tutor approved. They can now open their dashboard.");
       await load();
       setPreview(null);
     } catch (e) {
@@ -358,7 +358,7 @@ export default function AdminVerificationPage() {
         <Dialog open={!!preview} onOpenChange={() => setPreview(null)}>
           <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Application — {preview?.name}</DialogTitle>
+              <DialogTitle>Application from {preview?.name}</DialogTitle>
             </DialogHeader>
             {preview && (
               <div className="space-y-4 text-sm">

@@ -1,3 +1,4 @@
+import { refreshRetiredCopy } from "@/lib/cms-copy-refresh";
 import { BRAND_NAME } from "@/lib/brand";
 import type {
   CmsHero,
@@ -188,7 +189,7 @@ export async function getLandingCms(): Promise<LandingCms> {
     if (!row?.value || typeof row.value !== "object") {
       return defaultLandingCms();
     }
-    return rebrand(mergeLanding(row.value as Partial<LandingCms>));
+    return refreshRetiredCopy(rebrand(mergeLanding(row.value as Partial<LandingCms>)));
   } catch {
     return defaultLandingCms();
   }
@@ -220,12 +221,19 @@ export async function getPublicPlatformStats() {
         where: { status: { in: ["ACTIVE", "COMPLETED"] } },
       }),
     ]);
+    // Share of booked sessions whose time has passed that went ahead (not cancelled).
+    const past = { scheduledAt: { lt: new Date() } };
+    const [heldCount, cancelledCount] = await Promise.all([
+      prisma.tutoringSession.count({ where: { ...past, status: "COMPLETED" } }),
+      prisma.tutoringSession.count({ where: { ...past, status: "CANCELLED" } }),
+    ]);
+    const decided = heldCount + cancelledCount;
 
     return {
       tutors: tutorCount > 0 ? tutorCount : cms.stats.tutors,
       students: studentCount > 0 ? studentCount : cms.stats.students,
       liveSessions: sessionCount > 0 ? sessionCount : cms.stats.liveSessions,
-      successRate: cms.stats.successRate,
+      successRate: decided > 0 ? Math.round((heldCount / decided) * 100) : cms.stats.successRate,
     };
   } catch {
     return cms.stats;

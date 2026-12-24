@@ -97,8 +97,8 @@ export default function StudentSignupPage() {
       compact
       title="Create student account"
       subtitle="A few details and you’re ready to book tutors and join live classes."
-      headline="Learn Smarter With Live Sessions"
-      highlightWord="Live Sessions"
+      headline="Find a tutor and book a lesson"
+      highlightWord="book a lesson"
     >
       <form
           onSubmit={handleSubmit(onSubmit)}

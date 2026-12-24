@@ -183,7 +183,7 @@ export default function AdminUsersPage() {
     <>
       <AdminPageHeader
         title="User manager"
-        description="Create sub-admins, students, and tutors — and manage platform accounts."
+        description="Create sub-admins, students and tutors, and manage their accounts."
         actions={
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>

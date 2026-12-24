@@ -48,8 +48,8 @@ export default function ForgotPasswordPage() {
     <AuthLayout
       title="Reset password"
       subtitle="Enter your email and we'll send reset instructions if an account exists"
-      headline="Secure Access To Your Account"
-      highlightWord="Secure Access"
+      headline="Get back into your account"
+      highlightWord="your account"
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div>

@@ -309,8 +309,8 @@ export default function TutorOnboardingPage() {
     <AuthLayout
       title="Tutor verification"
       subtitle="Complete education verification, choose what you teach, then finish the last review step."
-      headline="Complete Your Tutor Verification"
-      highlightWord="Verification"
+      headline="Finish your tutor application"
+      highlightWord="tutor application"
     >
       <div className="auth-form space-y-5">
       {step !== "not-qualified" && step !== "complete" ? (

@@ -7,8 +7,8 @@ interface AuthBrandPanelProps {
 }
 
 export function AuthBrandPanel({
-  headline = "Simplify Learning And Live Tutoring",
-  highlightWord = "Live Tutoring",
+  headline = "Learn and teach in live classes",
+  highlightWord = "live classes",
 }: AuthBrandPanelProps) {
   const parts = headline.split(highlightWord);
 

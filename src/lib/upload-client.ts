@@ -20,7 +20,7 @@ export async function uploadDocumentFile(
     throw new Error(
       res.status === 401
         ? "Please sign in to upload files"
-        : "Upload failed — try again"
+        : "Upload failed. Please try again."
     );
   }
 

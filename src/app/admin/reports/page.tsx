@@ -64,7 +64,7 @@ export default function AdminReportsPage() {
     <>
       <AdminPageHeader
         title="Analytics & reports"
-        description="Live platform metrics from your database — users, sessions, and messages."
+        description="Live figures for users, sessions and messages."
         actions={
           <div className="flex gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => void load()}>

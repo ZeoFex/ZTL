@@ -141,8 +141,8 @@ export function LoginForm({ portal = "default" }: { portal?: LoginPortal }) {
     <AuthLayout
       title={isAdminPortal ? "Admin sign in" : "Welcome back"}
       subtitle=""
-      headline="Connect With Expert Tutors Anytime"
-      highlightWord="Expert Tutors"
+      headline="Live lessons with tutors you can trust"
+      highlightWord="tutors you can trust"
       footer={
         isAdminPortal ? (
           <Link href={routes.login} className="auth-link">

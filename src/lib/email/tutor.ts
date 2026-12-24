@@ -35,7 +35,7 @@ Regards,
 ZTL`;
 
   return {
-    subject: "Welcome to ZTL — your account is ready",
+    subject: "Welcome to ZTL: your account is ready",
     body,
   };
 }

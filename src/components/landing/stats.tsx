@@ -9,7 +9,7 @@ export function Stats({ stats }: { stats: CmsStats }) {
     { label: "Tutors on the platform", value: stats.tutors, suffix: "" },
     { label: "Registered students", value: stats.students, suffix: "" },
     { label: "Sessions on the platform", value: stats.liveSessions, suffix: "" },
-    { label: "Sessions completed on time", value: stats.successRate, suffix: "%" },
+    { label: "Booked sessions that went ahead", value: stats.successRate, suffix: "%" },
   ];
 
   return (

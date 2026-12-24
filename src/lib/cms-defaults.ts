@@ -10,25 +10,25 @@ export function defaultLandingCms(): LandingCms {
       autoplayMs: 6500,
       slides: [
         {
-          eyebrow: `${BRAND_NAME} — online tutoring`,
+          eyebrow: `${BRAND_NAME} online tutoring`,
           title: "Live lessons with tutors you can trust",
-          description: `Find a tutor, schedule a session, and meet in a shared classroom — teaching, notes, and a clear record of what you covered.`,
+          description: `Find a tutor, book a time and meet in a ${BRAND_NAME} classroom with video, a shared board and your lesson notes.`,
           imageSrc: "/images/hero-studio.png",
           imageAlt: "Studio desk with a curved monitor, keyboard, and headphones",
         },
         {
-          eyebrow: "Built for real learning",
-          title: "A classroom that stays with you",
+          eyebrow: "Your lessons, kept",
+          title: "Every lesson stays on record",
           description:
-            "Video, chat, and materials in one place so every lesson builds on the last.",
+            "Notes, files and recordings stay with each lesson, so you can look back before a test.",
           imageSrc: siteImages.classroom.src,
           imageAlt: siteImages.classroom.alt,
         },
         {
           eyebrow: "Plan your week",
-          title: "Book around your schedule",
+          title: "Book around your timetable",
           description:
-            "Tutors publish open slots. Students book when it fits — no back-and-forth.",
+            "Tutors open the times they can teach. You pick one that suits you.",
           imageSrc: siteImages.schedule.src,
           imageAlt: siteImages.schedule.alt,
         },
@@ -42,7 +42,7 @@ export function defaultLandingCms(): LandingCms {
         { subject: "Calculus II", time: "Tomorrow, 10:00 AM", tutor: "Sarah Chen" },
         { subject: "Python basics", time: "Fri, 2:00 PM", tutor: "Michael Park" },
       ],
-      cardFootnote: "Sample schedule after sign-in",
+      cardFootnote: "Your real timetable shows after you sign in.",
     },
     stats: {
       tutors: 2840,
@@ -51,8 +51,8 @@ export function defaultLandingCms(): LandingCms {
       successRate: 96,
     },
     showcase: {
-      title: "Built for recurring lessons",
-      description: `A typical week on ${BRAND_NAME}: live sessions, shared materials, and a clear calendar.`,
+      title: "Built for weekly lessons",
+      description: `A week on ${BRAND_NAME}: live lessons, shared notes and one calendar.`,
       panels: [
         {
           title: "Shared classroom",
@@ -68,7 +68,7 @@ export function defaultLandingCms(): LandingCms {
         },
         {
           title: "Clear scheduling",
-          description: "Tutors set availability; students book open slots.",
+          description: "Tutors open times on a calendar and students book one.",
           imageSrc: siteImages.schedule.src,
           imageAlt: siteImages.schedule.alt,
         },
@@ -76,9 +76,9 @@ export function defaultLandingCms(): LandingCms {
     },
     features: {
       heading: {
-        title: "What the platform includes",
+        title: "What you get",
         description:
-          "Built for recurring lessons between the same student and tutor, not one-off video calls.",
+          "Made for students who meet the same tutor each week.",
       },
       imageSrc: siteImages.classroom.src,
       imageAlt: siteImages.classroom.alt,
@@ -86,33 +86,33 @@ export function defaultLandingCms(): LandingCms {
         {
           icon: "Video",
           title: "Live video sessions",
-          description: "Meet in the browser with video, audio, and a shared whiteboard.",
+          description: "Meet in your browser with video, sound and a shared board. There is nothing to install.",
         },
         {
           icon: "UserCheck",
           title: "Tutor verification",
-          description: "We review credentials before a tutor profile goes live.",
+          description: "An admin checks each tutor's documents and recommendation before their profile goes live.",
         },
         {
           icon: "Calendar",
           title: "Scheduling",
-          description: "Students book from a tutor's published availability.",
+          description: "Students book from the times a tutor has opened.",
         },
         {
           icon: "PenLine",
           title: "Session notes",
-          description: "Optional recordings and materials stay tied to each lesson.",
+          description: "Recordings and files are kept with each lesson.",
         },
         {
           icon: "CreditCard",
           title: "Payments",
           description:
-            "Students pay per lesson with mobile money or card. Tutors are paid after each class.",
+            "Students pay per lesson with mobile money or card. Tutors are paid after the class is held.",
         },
         {
           icon: "Shield",
           title: "Account security",
-          description: "Standard encryption for sign-in, payments, and classroom access.",
+          description: "Passwords are never stored in plain text, and sign-in and payments use encrypted connections.",
         },
       ],
       videoUrl: "",
@@ -122,7 +122,7 @@ export function defaultLandingCms(): LandingCms {
     howItWorks: {
       heading: {
         title: "How it works",
-        description: "From search to session in three steps.",
+        description: "Three steps from finding a tutor to your first lesson.",
       },
       steps: [
         {
@@ -135,28 +135,28 @@ export function defaultLandingCms(): LandingCms {
         {
           step: 2,
           title: "Book a time",
-          description: "Pick a slot that fits your schedule and confirm the session.",
+          description: "Pick one of the tutor's open times and book it.",
           imageSrc: siteImages.steps.book.src,
           imageAlt: siteImages.steps.book.alt,
         },
         {
           step: 3,
           title: "Join the classroom",
-          description: "Video, chat, and whiteboard in one place — no extra apps.",
+          description: "Open the classroom link in your browser. Video, chat and the board are already there.",
           imageSrc: siteImages.steps.join.src,
           imageAlt: siteImages.steps.join.alt,
         },
       ],
     },
     featuredTutors: {
-      title: "Top-rated tutors on the platform",
+      title: "Tutors on ZTL",
       description:
-        "Verified educators with strong student feedback, ready for new bookings.",
+        "Verified tutors who are taking bookings.",
     },
     testimonials: {
       heading: {
         title: "What students and parents say",
-        description: "Feedback from people using the platform each week.",
+        description: "Reviews left after real lessons.",
       },
       items: testimonials.map((t) => ({
         ...t,
@@ -166,7 +166,7 @@ export function defaultLandingCms(): LandingCms {
     pricing: {
       heading: {
         title: "Simple pricing",
-        description: "Start free. Upgrade when you need more sessions and recordings.",
+        description: "Pay per lesson. Each tutor sets their own price.",
       },
       plans: pricingPlans.map((p) => ({
         ...p,
@@ -176,7 +176,7 @@ export function defaultLandingCms(): LandingCms {
     faq: {
       heading: {
         title: "Common questions",
-        description: "Policies and features before you book.",
+        description: "Booking, payments, recordings and cancelling.",
       },
       items: faqs.map((f) => ({
         ...f,

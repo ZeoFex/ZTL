@@ -75,7 +75,7 @@ export default function StudentDashboardPage() {
     <>
       <StudentPageHeader
         title={`Welcome back, ${firstName}!`}
-        description="Ready to learn? Here's your overview."
+        description="Your next classes, homework and messages."
         actions={
           <Button className="student-gradient-btn w-full rounded-xl sm:w-auto" asChild>
             <Link href={routes.student.book}>

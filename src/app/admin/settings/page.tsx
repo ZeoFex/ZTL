@@ -155,7 +155,7 @@ export default function AdminSettingsPage() {
     <>
       <AdminPageHeader
         title="Platform settings"
-        description="Superadmin controls for access, registrations, sessions, and destructive data actions."
+        description="Super admin settings for access, sign-ups, sessions and deleting data."
         actions={
           <div className="flex gap-2">
             <Button

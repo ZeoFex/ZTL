@@ -152,7 +152,7 @@ export function Logo({
   className,
   markClassName,
 }: LogoProps) {
-  const label = `${BRAND_NAME} — ${BRAND_FULL_NAME}`;
+  const label = `${BRAND_NAME}, ${BRAND_FULL_NAME}`;
 
   const config = sizeConfig[size];
   const content =

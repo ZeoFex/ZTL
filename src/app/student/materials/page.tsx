@@ -66,7 +66,7 @@ export default function StudentMaterialsPage() {
     <>
       <StudentPageHeader
         title="Study materials"
-        description="Files your tutors have shared with you. Download anytime."
+        description="Files your tutors have shared with you. You can download them at any time."
         actions={
           newCount > 0 ? (
             <Badge className="bg-blue-600 hover:bg-blue-600">
