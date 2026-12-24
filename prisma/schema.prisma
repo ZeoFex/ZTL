@@ -1066,6 +1066,9 @@ model HostProfile {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// Dr., Prof. and so on, picked at sign-up. Shown before the name.
   title        String   @default("")
+  /// College and faculty (or school) picked from the menus; empty when typed in.
+  college      String   @default("")
+  faculty      String   @default("")
   department   String
   schoolDomain String
   schoolName   String
@@ -1081,6 +1084,8 @@ model HostSignup {
   title        String   @default("")
   firstName    String
   lastName     String
+  college      String   @default("")
+  faculty      String   @default("")
   department   String
   passwordHash String
   codeHash     String

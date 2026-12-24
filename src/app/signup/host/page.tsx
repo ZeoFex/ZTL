@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { checkSchoolEmail } from "@/lib/host/school-email";
+import { DepartmentPicker, departmentPayload, type DepartmentValue } from "@/components/host/department-picker";
 import { HOST_TITLES } from "@/lib/host/titles";
 import { prepareProfilePhoto } from "@/lib/prepare-profile-photo";
 import { routes } from "@/lib/routes";
@@ -20,7 +21,8 @@ export default function HostSignupPage() {
   const [title, setTitle] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [department, setDepartment] = useState("");
+  const [dept, setDept] = useState<DepartmentValue>({ college: "", faculty: "", department: "" });
+  const department = departmentPayload(dept).department;
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -50,6 +52,13 @@ export default function HostSignupPage() {
   }, [photo]);
 
   const school = useMemo(() => (email.includes("@") && email.split("@")[1]?.includes(".") ? checkSchoolEmail(email) : null), [email]);
+  // A new school means new menus: clear the old picks.
+  const schoolKey = school?.ok ? school.schoolDomain : "";
+  const [deptSchool, setDeptSchool] = useState(schoolKey);
+  if (deptSchool !== schoolKey) {
+    setDeptSchool(schoolKey);
+    setDept({ college: "", faculty: "", department: "" });
+  }
 
   const sendCode = async () => {
     if (password !== confirmPassword) {
@@ -61,7 +70,7 @@ export default function HostSignupPage() {
       const res = await fetch("/api/auth/register/host", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, title, firstName, lastName, department, password, confirmPassword, acceptTerms }),
+        body: JSON.stringify({ email, title, firstName, lastName, ...departmentPayload(dept), password, confirmPassword, acceptTerms }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "Could not send the code");
@@ -214,16 +223,7 @@ export default function HostSignupPage() {
               <Input id="lastName" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} maxLength={60} />
             </div>
           </div>
-          <div>
-            <Label htmlFor="department">Department *</Label>
-            <Input
-              id="department"
-              placeholder="e.g. Department of Chemistry"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-              maxLength={120}
-            />
-          </div>
+          <DepartmentPicker schoolDomain={school?.ok ? school.schoolDomain : null} value={dept} onChange={setDept} />
           <div className="grid gap-2.5 sm:grid-cols-2">
             <div>
               <Label htmlFor="password">Password *</Label>

@@ -14,6 +14,8 @@ export const hostSignupSchema = z
     title: z.enum(HOST_TITLES, { message: "Choose your title" }),
     firstName: z.string().trim().min(1, "Enter your first name").max(60),
     lastName: z.string().trim().min(1, "Enter your last name").max(60),
+    college: z.string().trim().max(120).optional().default(""),
+    faculty: z.string().trim().max(120).optional().default(""),
     department: z.string().trim().min(2, "Enter your department").max(120),
     password: z.string().min(8, "Password must be at least 8 characters").max(200),
     confirmPassword: z.string(),
@@ -111,6 +113,8 @@ export async function completeHostSignup(
         hostProfile: {
           create: {
             title: signup.title,
+            college: signup.college,
+            faculty: signup.faculty,
             department: signup.department,
             schoolDomain: school.schoolDomain,
             schoolName: school.schoolName,
