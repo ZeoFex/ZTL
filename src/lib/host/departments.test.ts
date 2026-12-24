@@ -40,3 +40,11 @@ test("an older typed department is found in the menus when it is there once", ()
   });
   assert.equal(locateDepartment("ug.edu.gh", "Chemistry dept"), null);
 });
+
+test("schools without colleges have one unnamed group, and UPSA's other domain works", () => {
+  for (const colleges of Object.values(SCHOOL_STRUCTURE)) {
+    if (colleges.some((c) => !c.name)) assert.equal(colleges.length, 1);
+  }
+  assert.equal(schoolStructure("uds.edu.gh")?.[0]?.name, "");
+  assert.equal(schoolStructure("upsamail.edu.gh"), schoolStructure("upsa.edu.gh"));
+});
