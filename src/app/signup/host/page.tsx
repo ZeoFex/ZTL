@@ -11,11 +11,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { checkSchoolEmail } from "@/lib/host/school-email";
+import { HOST_TITLES } from "@/lib/host/titles";
 import { prepareProfilePhoto } from "@/lib/prepare-profile-photo";
 import { routes } from "@/lib/routes";
 
 export default function HostSignupPage() {
   const [email, setEmail] = useState("");
+  const [title, setTitle] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [department, setDepartment] = useState("");
@@ -59,7 +61,7 @@ export default function HostSignupPage() {
       const res = await fetch("/api/auth/register/host", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, firstName, lastName, department, password, confirmPassword, acceptTerms }),
+        body: JSON.stringify({ email, title, firstName, lastName, department, password, confirmPassword, acceptTerms }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "Could not send the code");
@@ -110,6 +112,7 @@ export default function HostSignupPage() {
 
   const formReady =
     school?.ok === true &&
+    title &&
     firstName.trim() &&
     lastName.trim() &&
     department.trim().length >= 2 &&
@@ -183,7 +186,25 @@ export default function HostSignupPage() {
               <p className="mt-1 text-xs text-destructive">{school.error}</p>
             ) : null}
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-[120px_1fr_1fr]">
+            <div>
+              <Label htmlFor="title">Title *</Label>
+              <select
+                id="title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="mt-1 h-10 w-full rounded-md border border-input bg-white px-2 text-sm"
+              >
+                <option value="" disabled>
+                  Choose
+                </option>
+                {HOST_TITLES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div>
               <Label htmlFor="firstName">First name *</Label>
               <Input id="firstName" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={60} />

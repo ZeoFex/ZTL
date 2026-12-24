@@ -43,6 +43,7 @@ export async function POST(request: Request) {
     const code = newSignupCode();
     const linkToken = newLinkToken();
     const fields = {
+      title: data.title,
       firstName: data.firstName,
       lastName: data.lastName,
       department: data.department,

@@ -9,11 +9,13 @@ import { ProfilePhotoField } from "@/components/shared/profile-photo-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { HOST_TITLES } from "@/lib/host/titles";
 
 export default function HostSettingsPage() {
   const { data: session, update } = useSession();
   const [name, setName] = useState("");
   const [image, setImage] = useState("");
+  const [title, setTitle] = useState("");
   const [department, setDepartment] = useState("");
   const [school, setSchool] = useState("");
   const [saving, setSaving] = useState(false);
@@ -28,6 +30,7 @@ export default function HostSettingsPage() {
     fetch("/api/host/profile", { credentials: "same-origin" })
       .then((r) => r.json())
       .then((json) => {
+        setTitle(json.title ?? "");
         setDepartment(json.department ?? "");
         setSchool(json.schoolName ?? "");
       })
@@ -45,18 +48,18 @@ export default function HostSettingsPage() {
   const save = async () => {
     setSaving(true);
     try {
-      const [profileRes, hostRes] = await Promise.all([
+      const hostRes = await fetch("/api/host/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ title, department }),
+      });
+      const [profileRes] = await Promise.all([
         fetch("/api/account/profile", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
           body: JSON.stringify({ name: name.trim() }),
-        }),
-        fetch("/api/host/profile", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ department }),
         }),
       ]);
       const failed = [profileRes, hostRes].find((r) => !r.ok);
@@ -80,7 +83,32 @@ export default function HostSettingsPage() {
         <section className="tutor-card space-y-4 p-5 sm:p-6">
           <ProfilePhotoField imageUrl={image} name={name || "Host"} onUploaded={handlePhotoUploaded} />
           <div>
-            <Label htmlFor="name">Name</Label>
+            <Label htmlFor="title">Title</Label>
+            <select
+              id="title"
+              value={title}
+              onChange={(e) => {
+                const next = e.target.value;
+                setName((current) => {
+                  const bare = title && current.startsWith(`${title} `) ? current.slice(title.length + 1) : current;
+                  return `${next} ${bare}`.trim();
+                });
+                setTitle(next);
+              }}
+              className="mt-1 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+            >
+              <option value="" disabled>
+                Choose
+              </option>
+              {HOST_TITLES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="name">Name as students see it</Label>
             <Input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
           </div>
           <div>

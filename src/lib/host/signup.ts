@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { z } from "zod";
 import { sendEmail } from "@/lib/email/transport";
 import { prisma } from "@/lib/prisma";
+import { HOST_TITLES, hostDisplayName } from "@/lib/host/titles";
 
 export const HOST_CODE_MINUTES = 30;
 export const HOST_CODE_MAX_ATTEMPTS = 5;
@@ -10,6 +11,7 @@ export const HOST_CODE_MAX_SENDS = 5;
 export const hostSignupSchema = z
   .object({
     email: z.string().trim().min(3).max(200),
+    title: z.enum(HOST_TITLES, { message: "Choose your title" }),
     firstName: z.string().trim().min(1, "Enter your first name").max(60),
     lastName: z.string().trim().min(1, "Enter your last name").max(60),
     department: z.string().trim().min(2, "Enter your department").max(120),
@@ -101,13 +103,14 @@ export async function completeHostSignup(
         email: signup.email,
         firstName: signup.firstName,
         lastName: signup.lastName,
-        name: `${signup.firstName} ${signup.lastName}`,
+        name: hostDisplayName(signup.title, signup.firstName, signup.lastName),
         passwordHash: signup.passwordHash,
         emailVerified: now,
         termsAcceptedAt: now,
         role: "HOST",
         hostProfile: {
           create: {
+            title: signup.title,
             department: signup.department,
             schoolDomain: school.schoolDomain,
             schoolName: school.schoolName,

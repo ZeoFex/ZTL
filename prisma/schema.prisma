@@ -1060,6 +1060,8 @@ model HostProfile {
   id           String   @id @default(cuid())
   userId       String   @unique
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Dr., Prof. and so on, picked at sign-up. Shown before the name.
+  title        String   @default("")
   department   String
   schoolDomain String
   schoolName   String
@@ -1072,6 +1074,7 @@ model HostProfile {
 model HostSignup {
   id           String   @id @default(cuid())
   email        String   @unique
+  title        String   @default("")
   firstName    String
   lastName     String
   department   String
