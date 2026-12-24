@@ -25,6 +25,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!params.user && typeof token.id === "string" && (await isAccountGone(token.id))) {
         return null;
       }
+      // After the email code is typed (or its link opened), the page asks for a
+      // session update. Clear the flag only when the database agrees.
+      if (params.trigger === "update" && token.needsEmailCode && typeof token.id === "string") {
+        const row = await prisma.user.findUnique({
+          where: { id: token.id },
+          select: { emailVerified: true, emailCodeRequired: true },
+        });
+        if (row && (row.emailVerified || !row.emailCodeRequired)) token.needsEmailCode = false;
+      }
       return token;
     },
   },
@@ -73,6 +82,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           image: user.image,
           role: user.role,
           adminTier,
+          needsEmailCode: user.emailCodeRequired && !user.emailVerified,
         };
       },
     }),

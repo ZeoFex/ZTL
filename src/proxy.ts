@@ -22,6 +22,7 @@ interface TokenWithRole {
   sub?: string;
   role?: AppRole;
   adminTier?: AppAdminTier;
+  needsEmailCode?: boolean;
 }
 
 const publicAuthPaths = [
@@ -115,6 +116,18 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(
       new URL(loginUrlWithCallback(pathname, area), req.nextUrl)
     );
+  }
+
+  // New students and tutors confirm their email before using their area.
+  if (
+    isLoggedIn &&
+    token?.needsEmailCode &&
+    role !== "ADMIN" &&
+    (isProtected || pathname.startsWith("/classroom"))
+  ) {
+    const url = new URL("/verify-otp", req.nextUrl);
+    url.searchParams.set("next", pathname);
+    return NextResponse.redirect(url);
   }
 
   if (isProtected && isLoggedIn && role && !roleAllowedOnPath(pathname, role)) {
