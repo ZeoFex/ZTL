@@ -57,8 +57,29 @@ function titleFromDomain(domain: string) {
   return first.toUpperCase();
 }
 
-export function checkSchoolEmail(raw: string): SchoolEmailCheck {
+/**
+ * Emails the owner lets in as Hosts without a school address, for trying the pages.
+ * Set on the server only (HOST_EXTRA_EMAILS, comma separated), so the addresses never
+ * reach the browser or the code. "name+anything@gmail.com" matches "name@gmail.com".
+ */
+export function isExtraHostEmail(email: string, list = process.env.HOST_EXTRA_EMAILS ?? "") {
+  const allowed = list
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowed.length === 0) return false;
+  const lower = email.trim().toLowerCase();
+  const at = lower.lastIndexOf("@");
+  const base = at > 0 ? `${lower.slice(0, at).split("+")[0]}${lower.slice(at)}` : lower;
+  return allowed.includes(lower) || allowed.includes(base);
+}
+
+export function checkSchoolEmail(raw: string, extraList?: string): SchoolEmailCheck {
   const email = raw.trim().toLowerCase();
+  if (typeof window === "undefined" && isExtraHostEmail(email, extraList)) {
+    const domain = email.slice(email.lastIndexOf("@") + 1);
+    return { ok: true, email, domain, schoolDomain: domain, schoolName: "ZTL test account" };
+  }
   const at = email.lastIndexOf("@");
   if (at < 1 || at === email.length - 1 || /\s/.test(email)) {
     return { ok: false, error: "Enter your full school email address." };
