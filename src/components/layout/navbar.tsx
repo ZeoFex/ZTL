@@ -111,17 +111,10 @@ export function Navbar() {
               <Link href="/login">Log in</Link>
             </Button>
             <Button
-              variant="outline"
-              className="hidden h-10 rounded-full border-border bg-card px-3.5 text-sm font-medium text-foreground shadow-none hover:bg-muted lg:inline-flex"
-              asChild
-            >
-              <Link href="/signup/tutor">Become a tutor</Link>
-            </Button>
-            <Button
               className="h-10 rounded-full bg-foreground px-4 text-sm font-medium text-background hover:bg-foreground/90"
               asChild
             >
-              <Link href="/signup/student">Sign up</Link>
+              <Link href="/signup">Sign up</Link>
             </Button>
           </div>
 
@@ -202,17 +195,8 @@ export function Navbar() {
                   className="h-12 rounded-full bg-foreground text-sm font-medium text-background hover:bg-foreground/90"
                   asChild
                 >
-                  <Link href="/signup/student" onClick={() => setOpen(false)}>
+                  <Link href="/signup" onClick={() => setOpen(false)}>
                     Sign up
-                  </Link>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="h-12 rounded-full border-border bg-card text-sm font-medium text-foreground hover:bg-muted"
-                  asChild
-                >
-                  <Link href="/signup/tutor" onClick={() => setOpen(false)}>
-                    Become a tutor
                   </Link>
                 </Button>
                 <Button

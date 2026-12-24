@@ -46,6 +46,8 @@ export async function POST(request: Request) {
       title: data.title,
       firstName: data.firstName,
       lastName: data.lastName,
+      college: data.college,
+      faculty: data.faculty,
       department: data.department,
       passwordHash: await hashPassword(data.password),
       codeHash: hashCode(code),

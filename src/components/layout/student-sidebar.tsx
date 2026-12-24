@@ -70,7 +70,7 @@ export function StudentSidebar({ items }: StudentSidebarProps) {
   return (
     <>
       <div className="student-shell flex h-14 shrink-0 items-center justify-between px-4 pt-[env(safe-area-inset-top,0px)] lg:hidden">
-        <Logo href={routes.student.dashboard} size="sm" />
+        <Logo href={routes.student.dashboard} size="sm" onLight />
         <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label="Open menu">
           <Menu className="h-5 w-5" />
         </Button>
@@ -91,7 +91,7 @@ export function StudentSidebar({ items }: StudentSidebarProps) {
         )}
       >
         <div className="flex items-center justify-between px-5 pt-6 sm:px-6 sm:pt-7">
-          <Logo href={routes.student.dashboard} size="md" className="min-w-0" />
+          <Logo href={routes.student.dashboard} size="md" className="min-w-0" onLight />
           <Button
             variant="ghost"
             size="icon"

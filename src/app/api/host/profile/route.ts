@@ -10,6 +10,8 @@ export async function GET() {
   const profile = await prisma.hostProfile.findUnique({ where: { userId: host.userId } });
   return NextResponse.json({
     title: profile?.title ?? "",
+    college: profile?.college ?? "",
+    faculty: profile?.faculty ?? "",
     department: profile?.department ?? "",
     schoolName: profile?.schoolName ?? "",
     schoolDomain: profile?.schoolDomain ?? "",
@@ -18,6 +20,8 @@ export async function GET() {
 
 const patchSchema = z.object({
   title: z.enum(HOST_TITLES, { message: "Choose your title" }),
+  college: z.string().trim().max(120).optional().default(""),
+  faculty: z.string().trim().max(120).optional().default(""),
   department: z.string().trim().min(2, "Enter your department").max(120),
 });
 
@@ -29,7 +33,13 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the form" }, { status: 400 });
   }
   const before = await prisma.hostProfile.findUnique({ where: { userId: host.userId }, select: { title: true } });
-  await prisma.hostProfile.update({ where: { userId: host.userId }, data: { title: parsed.data.title, department: parsed.data.department } });
+  await prisma.hostProfile.update({ where: { userId: host.userId }, data: {
+      title: parsed.data.title,
+      college: parsed.data.college,
+      faculty: parsed.data.faculty,
+      department: parsed.data.department,
+    },
+  });
   // Keep the shown name in step with the title: "Dr. Ama Mensah" becomes "Prof. Ama Mensah".
   if (before && before.title !== parsed.data.title) {
     const user = await prisma.user.findUnique({ where: { id: host.userId }, select: { name: true, firstName: true, lastName: true } });

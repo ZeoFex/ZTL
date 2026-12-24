@@ -4,7 +4,7 @@
  */
 
 /** Schools we can name from the domain. Any other academic domain is still accepted. */
-const KNOWN_SCHOOLS: Record<string, string> = {
+export const KNOWN_SCHOOLS: Record<string, string> = {
   "ug.edu.gh": "University of Ghana",
   "knust.edu.gh": "Kwame Nkrumah University of Science and Technology",
   "ucc.edu.gh": "University of Cape Coast",

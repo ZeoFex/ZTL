@@ -71,7 +71,7 @@ export function TutorSidebar({
   return (
     <>
       <div className="tutor-shell flex h-14 shrink-0 items-center justify-between px-4 pt-[env(safe-area-inset-top,0px)] lg:hidden">
-        <Logo href={homeHref} size="sm" />
+        <Logo href={homeHref} size="sm" onLight />
         <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label="Open menu">
           <Menu className="h-5 w-5" />
         </Button>
@@ -92,7 +92,7 @@ export function TutorSidebar({
         )}
       >
         <div className="flex items-center justify-between px-6 pt-7">
-          <Logo href={homeHref} size="md" />
+          <Logo href={homeHref} size="md" onLight />
           <Button
             variant="ghost"
             size="icon"

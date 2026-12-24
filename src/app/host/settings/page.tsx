@@ -10,13 +10,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HOST_TITLES } from "@/lib/host/titles";
+import { DepartmentPicker, departmentPayload, type DepartmentValue } from "@/components/host/department-picker";
+import { SCHOOL_STRUCTURE, locateDepartment } from "@/lib/host/departments";
+
+const TRY_SCHOOLS: Record<string, string> = {
+  "knust.edu.gh": "KNUST",
+  "ug.edu.gh": "University of Ghana",
+  "ucc.edu.gh": "University of Cape Coast",
+};
 
 export default function HostSettingsPage() {
   const { data: session, update } = useSession();
   const [name, setName] = useState("");
   const [image, setImage] = useState("");
   const [title, setTitle] = useState("");
-  const [department, setDepartment] = useState("");
+  const [dept, setDept] = useState<DepartmentValue>({ college: "", faculty: "", department: "" });
+  const [schoolDomain, setSchoolDomain] = useState("");
   const [school, setSchool] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -31,7 +40,9 @@ export default function HostSettingsPage() {
       .then((r) => r.json())
       .then((json) => {
         setTitle(json.title ?? "");
-        setDepartment(json.department ?? "");
+        const saved = { college: json.college ?? "", faculty: json.faculty ?? "", department: json.department ?? "" };
+        setDept((!saved.college && locateDepartment(json.schoolDomain, saved.department)) || saved);
+        setSchoolDomain(json.schoolDomain ?? "");
         setSchool(json.schoolName ?? "");
       })
       .catch(() => undefined);
@@ -52,7 +63,7 @@ export default function HostSettingsPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ title, department }),
+        body: JSON.stringify({ title, ...departmentPayload(dept) }),
       });
       const [profileRes] = await Promise.all([
         fetch("/api/account/profile", {
@@ -111,10 +122,29 @@ export default function HostSettingsPage() {
             <Label htmlFor="name">Name as students see it</Label>
             <Input id="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
           </div>
-          <div>
-            <Label htmlFor="department">Department</Label>
-            <Input id="department" value={department} onChange={(e) => setDepartment(e.target.value)} maxLength={120} />
-          </div>
+          {school === "ZTL test account" ? (
+            <div>
+              <Label htmlFor="try-school">Try the menus as</Label>
+              <select
+                id="try-school"
+                value={SCHOOL_STRUCTURE[schoolDomain] ? schoolDomain : ""}
+                onChange={(e) => {
+                  setSchoolDomain(e.target.value);
+                  setDept({ college: "", faculty: "", department: "" });
+                }}
+                className="mt-1 h-10 w-full rounded-md border border-input bg-white px-2 text-sm"
+              >
+                <option value="">No school (type the department)</option>
+                {Object.entries(TRY_SCHOOLS).map(([d, n]) => (
+                  <option key={d} value={d}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-0.5 text-xs text-slate-400">Only test accounts see this. Your school stays the same.</p>
+            </div>
+          ) : null}
+          <DepartmentPicker schoolDomain={schoolDomain} value={dept} onChange={setDept} required={false} />
           <div>
             <Label>School</Label>
             <p className="mt-1 text-sm text-slate-600">{school || "From your school email"}</p>

@@ -162,7 +162,7 @@ export function LoginForm({ portal = "default" }: { portal?: LoginPortal }) {
     >
       {!isAdminPortal && (
         <div className="mb-6">
-          <AuthRoleSelector value={role} onChange={setRole} />
+          <AuthRoleSelector value={role} onChange={setRole} includeHost />
         </div>
       )}
 
@@ -221,7 +221,9 @@ export function LoginForm({ portal = "default" }: { portal?: LoginPortal }) {
                     ? callbackUrl
                       ? `${routes.signupStudent}?callbackUrl=${encodeURIComponent(callbackUrl)}`
                       : routes.signupStudent
-                    : routes.signupTutor
+                    : role === "host"
+                      ? routes.signupHost
+                      : routes.signupTutor
                 }
                 className="auth-link"
               >
