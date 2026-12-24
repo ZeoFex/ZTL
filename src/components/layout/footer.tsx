@@ -1,22 +1,19 @@
 import { Logo } from "@/components/brand/logo";
 import { BRAND_EMAIL, BRAND_FULL_NAME, BRAND_NAME } from "@/lib/brand";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 const footerLinks = {
   Product: [
-    { label: "Features", href: "#features" },
-    { label: "Tutors", href: "#tutors" },
+    { label: "Features", href: "/#features" },
+    { label: "How it works", href: "/#how-it-works" },
+    { label: "Tutors", href: "/#tutors" },
   ],
   Company: [
-    { label: "About", href: "#" },
-    { label: "Careers", href: "#" },
-    { label: "Blog", href: "#" },
+    { label: "About ZeoFex", href: "https://zeofex.com" },
+    { label: "Careers", href: "https://zeofex.com/careers" },
   ],
   Support: [
-    { label: "Help center", href: "#" },
-    { label: "Contact", href: "#" },
-    { label: "Privacy", href: "#" },
+    { label: "Common questions", href: "/#faq" },
+    { label: "Contact us", href: `mailto:${BRAND_EMAIL}` },
   ],
 };
 
@@ -28,8 +25,7 @@ export function Footer() {
           <div className="sm:col-span-2 lg:col-span-2">
             <Logo href="/" size="md" />
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              {BRAND_FULL_NAME} — scheduling, classrooms, and payouts for tutors
-              working with students online.
+              {BRAND_FULL_NAME}. Live online lessons between students and tutors.
             </p>
             <p className="mt-6 text-sm text-muted-foreground">
               {BRAND_EMAIL}
@@ -54,18 +50,6 @@ export function Footer() {
             </div>
           ))}
 
-          <div>
-            <h4 className="text-sm font-medium">Updates</h4>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Occasional product news. No spam.
-            </p>
-            <form className="mt-3 flex gap-2" action="#">
-              <Input type="email" placeholder="Email" aria-label="Email" className="h-9" />
-              <Button type="submit" size="sm" variant="secondary">
-                Subscribe
-              </Button>
-            </form>
-          </div>
         </div>
 
         <p

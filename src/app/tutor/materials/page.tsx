@@ -209,14 +209,14 @@ export default function TutorMaterialsPage() {
     <>
       <TutorPageHeader
         title="Materials"
-        description="Upload study resources and share them instantly with selected students. Files you upload stay on ZTL; only admins can remove one."
+        description="Upload notes and files and share them with the students you choose. Files you upload stay on ZTL; only admins can remove one."
       />
 
       <div className="tutor-card mb-6 space-y-5 p-5 sm:p-6">
         <div>
           <h3 className="font-semibold text-slate-900">Upload & share</h3>
           <p className="mt-1 text-sm text-slate-500">
-            PDF, Word, PowerPoint, images, or text — up to platform upload limit.
+            PDF, Word, PowerPoint, pictures or text files, up to the upload size limit.
           </p>
         </div>
 
@@ -248,7 +248,7 @@ export default function TutorMaterialsPage() {
               <Input
                 id="material-title"
                 className="tutor-input"
-                placeholder={file?.name ?? "e.g. Week 3 — Integration notes"}
+                placeholder={file?.name ?? "e.g. Week 3 integration notes"}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />

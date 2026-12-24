@@ -199,31 +199,31 @@ export const faqs: FAQ[] = [
     id: "1",
     question: "How do I book a tutoring session?",
     answer:
-      "Browse our verified tutors, select your preferred time slot from their availability calendar, and confirm your booking. You'll receive a link to join the live classroom before the session starts.",
+      "Pick a tutor, choose one of the times they have opened and book it. If none of the times suit you, ask that tutor for another time, or send one request to every tutor of the subject. Your classroom link is in your email and on your Booking sessions page.",
   },
   {
     id: "2",
     question: "Are all tutors verified?",
     answer:
-      "Yes. Every tutor on ZTL undergoes identity verification and credential review. We verify teaching certificates and conduct background checks before approval.",
+      "Yes. Every tutor sends an ID, a live photo, their certificates and a recommendation from a lecturer. An admin checks these before the tutor can take bookings.",
   },
   {
     id: "3",
     question: "Can I record my sessions?",
     answer:
-      "Student Plus includes recordings stored for 30 days. Either party can decline recording before a session starts.",
+      "Tutors can record a lesson, and students in that class can watch it again on ZTL. Downloading a recording needs approval from ZTL.",
   },
   {
     id: "4",
     question: "What payment methods do you accept?",
     answer:
-      "We accept all major credit cards, debit cards, PayPal, and Apple Pay. Payments are processed securely through our encrypted payment gateway.",
+      "Mobile money and card, through Paystack. You pay when you book, and the tutor is paid after the class has been held.",
   },
   {
     id: "5",
     question: "What is your cancellation policy?",
     answer:
-      "Cancel up to 24 hours before your session for a full refund. Cancellations within 24 hours may incur a 50% fee. No-shows are non-refundable.",
+      "You can cancel or move a lesson for free up to 3 hours before it starts. After that, you get 75% of the lesson price back. If the tutor cancels late or does not come, you get all of it back.",
   },
 ];
 

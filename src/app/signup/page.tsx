@@ -41,8 +41,8 @@ export default function SignupChooserPage() {
       compact
       title="Create an account"
       subtitle=""
-      headline="Simplify Learning And Live Tutoring"
-      highlightWord="Live Tutoring"
+      headline="Learn and teach in live classes"
+      highlightWord="live classes"
     >
       <div className="space-y-4">
         <AuthRoleSelector value={role} onChange={setRole} />

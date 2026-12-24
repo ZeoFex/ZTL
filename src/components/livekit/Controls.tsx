@@ -273,8 +273,8 @@ export function Controls({
         );
         toast.success(
           role === "tutor"
-            ? "Sharing your screen — students see it in the main view"
-            : "Sharing your screen — the class can see it"
+            ? "You are sharing your screen. Students see it in the main view."
+            : "You are sharing your screen. The class can see it."
         );
       }
     } catch (e) {

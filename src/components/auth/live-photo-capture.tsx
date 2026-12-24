@@ -148,7 +148,7 @@ export function LivePhotoCapture({
         )}
         {compact && (
           <p className="mt-0.5 text-[11px] text-slate-500">
-            Capture with your camera — gallery uploads are not allowed.
+            Take the photo with your camera. Photos from your gallery are not accepted.
           </p>
         )}
       </div>

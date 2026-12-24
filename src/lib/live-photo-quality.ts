@@ -174,6 +174,6 @@ export function assessLivePhotoQuality(
 
 export const LIVE_PHOTO_CAPTURE_TIPS = [
   "Face the camera directly with your full face visible",
-  "Use even lighting — avoid standing with a bright window behind you",
+  "Use even light. Do not stand with a bright window behind you.",
   "Hold the device steady until you capture",
 ] as const;

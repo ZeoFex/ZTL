@@ -23,7 +23,7 @@ export function buildWelcomeEmail(params: {
 
   const text = `Hello ${params.name},
 
-Welcome to ZTL! Your ${roleLabel} account has been created successfully.
+Welcome to ZTL. Your ${roleLabel} account is ready.
 
 ${nextStep}
 
@@ -37,7 +37,7 @@ ZTL`;
 
   const html = `
     <p>Hello ${params.name},</p>
-    <p>Welcome to ZTL! Your <strong>${roleLabel}</strong> account has been created successfully.</p>
+    <p>Welcome to ZTL. Your <strong>${roleLabel}</strong> account is ready.</p>
     <p>${nextStep}</p>
     <p><a href="${loginPage}">Sign in to ZTL</a></p>
     <p>If you did not create this account, you can ignore this email.</p>
@@ -45,7 +45,7 @@ ZTL`;
   `.trim();
 
   return {
-    subject: "Welcome to ZTL — your account is ready",
+    subject: "Welcome to ZTL: your account is ready",
     text,
     html,
   };

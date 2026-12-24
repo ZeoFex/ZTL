@@ -80,7 +80,7 @@ export default function RecommendationSubmitPage() {
       if (!res.ok) {
         throw new Error(json.error ?? "Could not submit");
       }
-      toast.success("Thank you — your recommendation has been sent to ZTL");
+      toast.success("Thank you. Your recommendation has been sent to ZTL.");
       const refresh = await fetch(`/api/recommendation/${token}`).then((r) => r.json());
       setMeta(refresh);
     } catch (e) {

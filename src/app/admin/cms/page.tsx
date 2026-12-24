@@ -201,7 +201,7 @@ export default function AdminCmsPage() {
   return (
     <>
       <AdminPageHeader
-        title="CMS — Landing page"
+        title="Homepage content"
         description="Edit homepage sections one tab at a time, then publish when ready."
         actions={
           <Button

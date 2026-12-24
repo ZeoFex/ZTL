@@ -58,7 +58,7 @@ export default function TutorDashboardPage() {
     <>
       <TutorPageHeader
         title={`Welcome back, ${displayName}`}
-        description="Track your sessions and students from one place."
+        description="Your next classes, students and earnings."
         actions={
           <Button className="tutor-gradient-btn rounded-xl" asChild>
             <Link href={routes.tutor.availability}>Update availability</Link>

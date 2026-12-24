@@ -65,8 +65,8 @@ export default function AdminSetupPage() {
     <AuthLayout
       title="Create super admin account"
       subtitle="Set up the first ZTL super administrator. This account manages sub-admins and all platform users."
-      headline="Manage Your Platform With Confidence"
-      highlightWord="With Confidence"
+      headline="Set up the ZTL admin account"
+      highlightWord="admin account"
     >
       <form onSubmit={onSubmit} className="auth-form space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">

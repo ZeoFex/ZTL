@@ -269,7 +269,7 @@ export function TutorRegistrationWizard() {
 
             applyDraft(merged);
             writeTutorSignupDraft(merged);
-            toast.message("Welcome back — continuing where you left off.");
+            toast.message("Welcome back. You can carry on where you stopped.");
             setRestoring(false);
             return;
           }
@@ -769,7 +769,7 @@ export function TutorRegistrationWizard() {
       {step === "recommendation" && (
         <div className="space-y-3">
           <p className="text-xs text-slate-500">
-            Step 4: Request a faculty recommendation — we email them a secure link.
+            Step 4: Ask a lecturer to recommend you. We email them a private link.
           </p>
 
           <RecommenderRequestFields
