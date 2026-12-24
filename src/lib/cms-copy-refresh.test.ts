@@ -22,3 +22,9 @@ test("placeholder banners are dropped, real ones kept", () => {
   const out = refreshRetiredCopy(cms);
   assert.equal(out.hero.slides.length, defaultLandingCms().hero.slides.length);
 });
+
+test("the old made-up sample lessons on the homepage card are replaced", () => {
+  const cms = defaultLandingCms();
+  cms.hero.cardItems = [{ subject: "Calculus II", time: "Tomorrow, 10:00 AM", tutor: "Sarah Chen" }];
+  assert.deepEqual(refreshRetiredCopy(cms).hero.cardItems, defaultLandingCms().hero.cardItems);
+});

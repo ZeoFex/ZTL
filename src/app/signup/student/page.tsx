@@ -99,6 +99,7 @@ export default function StudentSignupPage() {
       subtitle="A few details and you’re ready to book tutors and join live classes."
       headline="Find a tutor and book a lesson"
       highlightWord="book a lesson"
+      points={["Pick a tutor by subject and reviews", "Book a time that suits you", "Watch your lessons again later"]}
     >
       <form
           onSubmit={handleSubmit(onSubmit)}

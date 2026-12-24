@@ -39,8 +39,8 @@ export function defaultLandingCms(): LandingCms {
       secondaryCtaHref: "/signup/tutor",
       cardTitle: "Your week",
       cardItems: [
-        { subject: "Calculus II", time: "Tomorrow, 10:00 AM", tutor: "Sarah Chen" },
-        { subject: "Python basics", time: "Fri, 2:00 PM", tutor: "Michael Park" },
+        { subject: "WASSCE Core Maths", time: "Tomorrow, 4:00 PM", tutor: "1-on-1 lesson" },
+        { subject: "BECE Integrated Science", time: "Sat, 10:00 AM", tutor: "Group class" },
       ],
       cardFootnote: "Your real timetable shows after you sign in.",
     },

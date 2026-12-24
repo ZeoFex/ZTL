@@ -1,3 +1,4 @@
+import { defaultLandingCms } from "./cms-defaults";
 import type { LandingCms } from "@/lib/cms-types";
 
 /**
@@ -120,8 +121,14 @@ function refreshValue(value: unknown): unknown {
 }
 
 /** Swap retired homepage lines for the new wording and drop placeholder banners. */
+/** Sample lessons the homepage card first shipped with (made-up foreign names). */
+const RETIRED_CARD_TUTORS = new Set(["Sarah Chen", "Michael Park"]);
+
 export function refreshRetiredCopy(content: LandingCms): LandingCms {
   const refreshed = refreshValue(content) as LandingCms;
+  if (refreshed.hero.cardItems?.some((item) => RETIRED_CARD_TUTORS.has(item.tutor))) {
+    refreshed.hero = { ...refreshed.hero, cardItems: defaultLandingCms().hero.cardItems };
+  }
   const slides = refreshed.hero.slides.filter(
     (slide) => copyKey(slide.title ?? "") !== copyKey(PLACEHOLDER_SLIDE_TITLE)
   );

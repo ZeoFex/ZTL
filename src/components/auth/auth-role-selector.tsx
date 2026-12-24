@@ -11,6 +11,8 @@ interface AuthRoleSelectorProps {
   label?: string;
   /** Show the lecturer (Host) choice. Only the sign-up page needs it. */
   includeHost?: boolean;
+  /** One card per row with a line on what each account is for (sign-up chooser). */
+  detailed?: boolean;
 }
 
 export function AuthRoleSelector({
@@ -18,23 +20,30 @@ export function AuthRoleSelector({
   onChange,
   label,
   includeHost = false,
+  detailed = false,
 }: AuthRoleSelectorProps) {
   return (
     <div className="space-y-3">
       {label ? <p className="text-sm text-slate-500">{label}</p> : null}
       <div className="grid grid-cols-2 gap-3">
-        <RoleCard
-          selected={value === "student"}
-          onClick={() => onChange("student")}
-          icon={GraduationCap}
-          title="I'm a Student"
-        />
-        <RoleCard
-          selected={value === "tutor"}
-          onClick={() => onChange("tutor")}
-          icon={Presentation}
-          title="I'm a Tutor"
-        />
+        <div className={cn(detailed && "col-span-2")}>
+          <RoleCard
+            selected={value === "student"}
+            onClick={() => onChange("student")}
+            icon={GraduationCap}
+            title="I'm a Student"
+            detail={detailed ? "Find a tutor, book lessons and join study groups" : undefined}
+          />
+        </div>
+        <div className={cn(detailed && "col-span-2")}>
+          <RoleCard
+            selected={value === "tutor"}
+            onClick={() => onChange("tutor")}
+            icon={Presentation}
+            title="I'm a Tutor"
+            detail={detailed ? "Teach students on ZTL and get paid for each lesson" : undefined}
+          />
+        </div>
         {includeHost ? (
           <div className="col-span-2">
             <RoleCard
