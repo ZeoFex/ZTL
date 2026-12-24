@@ -192,7 +192,7 @@ export default function AdminConversationsPage() {
     <>
       <AdminPageHeader
         title="Conversation records"
-        description="Review and export student–tutor messages (direct and classroom) for safety and evidence."
+        description="Read and export messages between students and tutors, in chats and classrooms, for safety and evidence."
       />
 
       <DeleteConfirmDialog

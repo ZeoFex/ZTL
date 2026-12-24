@@ -17,9 +17,9 @@ const geistMono = Geist_Mono({
 import { BRAND_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: `${BRAND_NAME} — Online tutoring`,
+  title: `${BRAND_NAME} | Online tutoring`,
   description:
-    "Schedule live lessons, manage classrooms, and handle payments for student–tutor sessions.",
+    "Find a tutor, book a time and take live lessons online.",
 };
 
 export const viewport: Viewport = {

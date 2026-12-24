@@ -5,7 +5,7 @@ export function buildTranscriptText(
   messages: StoredMessageDto[]
 ) {
   const header = [
-    "ZTL — Conversation transcript (evidence export)",
+    "ZTL conversation transcript (evidence export)",
     `Exported at: ${new Date().toISOString()}`,
     `Conversation ID: ${conversation.id}`,
     `Student: ${conversation.student.name} <${conversation.student.email}>`,
