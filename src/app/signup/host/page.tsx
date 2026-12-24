@@ -140,6 +140,7 @@ export default function HostSignupPage() {
       }
       headline="Run your own classes and courses"
       highlightWord="classes and courses"
+      points={["Sign up with your school email", "Run classes now, planned or every week", "Take attendance and keep the recordings"]}
     >
       {step === "form" ? (
         <form

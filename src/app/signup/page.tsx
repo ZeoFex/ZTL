@@ -47,9 +47,14 @@ export default function SignupChooserPage() {
       subtitle=""
       headline="Learn and teach in live classes"
       highlightWord="live classes"
+      points={[
+        "Students find a tutor and book a lesson",
+        "Tutors set their hours and get paid",
+        "Lecturers run their courses with a school email",
+      ]}
     >
       <div className="space-y-4">
-        <AuthRoleSelector value={role} onChange={setRole} includeHost />
+        <AuthRoleSelector value={role} onChange={setRole} includeHost detailed />
 
         <button type="button" className="auth-primary-btn" onClick={continueSignup}>
           Continue

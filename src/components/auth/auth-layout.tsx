@@ -8,6 +8,7 @@ interface AuthLayoutProps {
   footer?: React.ReactNode;
   headline?: string;
   highlightWord?: string;
+  points?: string[];
   /** Tighter spacing + wider form column (tutor registration). */
   compact?: boolean;
 }
@@ -19,11 +20,12 @@ export function AuthLayout({
   footer,
   headline,
   highlightWord,
+  points,
   compact = false,
 }: AuthLayoutProps) {
   return (
     <div className="auth-shell flex min-h-screen bg-[#F3F8FC] lg:bg-white">
-      <AuthBrandPanel headline={headline} highlightWord={highlightWord} />
+      <AuthBrandPanel headline={headline} highlightWord={highlightWord} points={points} />
 
       <div className="flex min-h-screen w-full flex-1 flex-col">
         <div

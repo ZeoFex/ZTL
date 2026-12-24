@@ -27,6 +27,25 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 type LoginPortal = "default" | "admin";
 
+const LOGIN_PANEL: Record<AuthRole | "admin", { headline: string; highlightWord: string; points?: string[] }> = {
+  student: {
+    headline: "Live lessons with tutors you can trust",
+    highlightWord: "tutors you can trust",
+    points: ["Your classes and bookings", "Homework and lesson notes", "Recordings of past lessons"],
+  },
+  tutor: {
+    headline: "Your students are waiting",
+    highlightWord: "waiting",
+    points: ["Your teaching hours and bookings", "Homework to mark", "Earnings and payouts"],
+  },
+  host: {
+    headline: "Run your classes and courses",
+    highlightWord: "classes and courses",
+    points: ["Start a class or plan one", "Course members and attendance", "Recordings of your classes"],
+  },
+  admin: { headline: "Live lessons with tutors you can trust", highlightWord: "tutors you can trust" },
+};
+
 export function LoginForm({ portal = "default" }: { portal?: LoginPortal }) {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
@@ -150,8 +169,7 @@ export function LoginForm({ portal = "default" }: { portal?: LoginPortal }) {
     <AuthLayout
       title={isAdminPortal ? "Admin sign in" : "Welcome back"}
       subtitle=""
-      headline="Live lessons with tutors you can trust"
-      highlightWord="tutors you can trust"
+      {...LOGIN_PANEL[isAdminPortal ? "admin" : role]}
       footer={
         isAdminPortal ? (
           <Link href={routes.login} className="auth-link">

@@ -1,5 +1,6 @@
 import { FAQ } from "@/components/landing/faq";
 import { LandingWeb } from "@/components/landing/landing-web";
+import { ForLecturers } from "@/components/landing/for-lecturers";
 import { FeaturedTutors } from "@/components/landing/featured-tutors";
 import { Features } from "@/components/landing/features";
 import { Hero } from "@/components/landing/hero";
@@ -38,6 +39,7 @@ export default async function HomePage() {
         <Showcase heading={cms.showcase} />
         <Features content={cms.features} />
         <HowItWorks content={cms.howItWorks} />
+        <ForLecturers />
         <FeaturedTutors heading={cms.featuredTutors} tutors={tutors} />
         <Testimonials reviews={reviews} />
         <FAQ content={cms.faq} />
