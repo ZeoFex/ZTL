@@ -78,6 +78,7 @@ export const authConfig = {
         if (role) token.role = role;
         const adminTier = (user as { adminTier?: AppAdminTier | null }).adminTier;
         if (adminTier) token.adminTier = adminTier;
+        token.needsEmailCode = (user as { needsEmailCode?: boolean }).needsEmailCode === true;
       }
       return token;
     },

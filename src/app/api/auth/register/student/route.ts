@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { getPlatformSettings } from "@/lib/platform-settings";
+import { getAppBaseUrlFromRequest } from "@/lib/app-url";
+import { issueEmailCode } from "@/lib/email-code";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { sendParentWelcomeEmail } from "@/lib/email/lesson-report";
@@ -36,8 +38,9 @@ export async function POST(request: Request) {
     const passwordHash = await hashPassword(data.password);
     const displayName = buildDisplayName(data);
 
-    await prisma.user.create({
+    const created = await prisma.user.create({
       data: {
+        emailCodeRequired: true,
         firstName: data.firstName,
         middleName: data.middleName || null,
         lastName: data.lastName,
@@ -67,6 +70,15 @@ export async function POST(request: Request) {
         },
       },
     });
+
+    try {
+      await issueEmailCode(
+        { id: created.id, email, name: displayName },
+        getAppBaseUrlFromRequest(request)
+      );
+    } catch (emailError) {
+      console.error("Email code failed:", emailError);
+    }
 
     try {
       await sendWelcomeEmail({ to: email, name: displayName, role: "STUDENT" });

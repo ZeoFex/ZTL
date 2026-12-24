@@ -13,6 +13,7 @@ declare module "next-auth" {
   interface User {
     role: Role;
     adminTier?: AdminTier | null;
+    needsEmailCode?: boolean;
   }
 }
 
@@ -21,5 +22,7 @@ declare module "next-auth/jwt" {
     id: string;
     role: Role;
     adminTier?: AdminTier;
+    /** A new account that has not typed its email code yet. */
+    needsEmailCode?: boolean;
   }
 }
