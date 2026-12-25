@@ -17,6 +17,10 @@ const TRY_SCHOOLS: Record<string, string> = {
   "knust.edu.gh": "KNUST",
   "ug.edu.gh": "University of Ghana",
   "ucc.edu.gh": "University of Cape Coast",
+  "uew.edu.gh": "University of Education, Winneba",
+  "uds.edu.gh": "University for Development Studies",
+  "upsa.edu.gh": "UPSA",
+  "umat.edu.gh": "University of Mines and Technology",
 };
 
 export default function HostSettingsPage() {

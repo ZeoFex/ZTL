@@ -5,7 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { schoolStructure } from "@/lib/host/departments";
 
-export type DepartmentValue = { college: string; faculty: string; department: string };
+export type DepartmentValue = {
+  college: string;
+  faculty: string;
+  department: string;
+};
 
 const OTHER = "__other__";
 const selectClass =
@@ -30,15 +34,25 @@ export function DepartmentPicker({
   const star = required ? " *" : "";
   const [deptOther, setDeptOther] = useState(false);
 
-  const college = colleges?.find((c) => c.name === value.college) ?? null;
-  const faculty = college?.faculties.find((f) => f.name === value.faculty) ?? null;
+  // Schools without colleges have a single unnamed one: skip the College menu.
+  const noColleges = colleges?.length === 1 && !colleges[0]!.name;
+  const college =
+    (noColleges
+      ? colleges![0]
+      : colleges?.find((c) => c.name === value.college)) ?? null;
+  const faculty =
+    college?.faculties.find((f) => f.name === value.faculty) ?? null;
   // Typed in: no menus for this school, or the person chose "not listed" somewhere.
   const typing =
     !colleges ||
     value.college === OTHER ||
-    (!value.college && !!value.department) ||
+    (!noColleges && !value.college && !!value.department) ||
+    value.faculty === OTHER ||
+    (noColleges && !!value.department && !faculty) ||
     (!!value.college && !college) ||
-    (!!faculty && !!value.department && !faculty.departments.includes(value.department)) ||
+    (!!faculty &&
+      !!value.department &&
+      !faculty.departments.includes(value.department)) ||
     deptOther;
 
   const typedBox = (
@@ -58,38 +72,60 @@ export function DepartmentPicker({
 
   return (
     <div className="space-y-2.5">
-      <div>
-        <Label htmlFor="college">College{star}</Label>
-        <select
-          id="college"
-          className={selectClass}
-          value={college ? college.name : value.college || value.department ? OTHER : ""}
-          onChange={(e) => {
-            setDeptOther(false);
-            onChange({ college: e.target.value, faculty: "", department: "" });
-          }}
-        >
-          <option value="" disabled>
-            Choose your college
-          </option>
-          {colleges.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.name}
+      {noColleges ? null : (
+        <div>
+          <Label htmlFor="college">College{star}</Label>
+          <select
+            id="college"
+            className={selectClass}
+            value={
+              college
+                ? college.name
+                : value.college || value.department
+                  ? OTHER
+                  : ""
+            }
+            onChange={(e) => {
+              setDeptOther(false);
+              onChange({
+                college: e.target.value,
+                faculty: "",
+                department: "",
+              });
+            }}
+          >
+            <option value="" disabled>
+              Choose your college
             </option>
-          ))}
-          <option value={OTHER}>Not listed, I will type my department</option>
-        </select>
-      </div>
+            {colleges.map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+            <option value={OTHER}>Not listed, I will type my department</option>
+          </select>
+        </div>
+      )}
       {college ? (
         <div>
           <Label htmlFor="faculty">Faculty or school{star}</Label>
           <select
             id="faculty"
             className={selectClass}
-            value={faculty ? faculty.name : ""}
+            value={
+              faculty
+                ? faculty.name
+                : value.faculty === OTHER || (noColleges && value.department)
+                  ? OTHER
+                  : ""
+            }
             onChange={(e) => {
               setDeptOther(false);
-              onChange({ college: college.name, faculty: e.target.value, department: "" });
+              onChange({
+                college: college.name,
+                faculty: e.target.value,
+                department: "",
+              });
             }}
           >
             <option value="" disabled>
@@ -100,6 +136,11 @@ export function DepartmentPicker({
                 {f.name}
               </option>
             ))}
+            {noColleges ? (
+              <option value={OTHER}>
+                Not listed, I will type my department
+              </option>
+            ) : null}
           </select>
         </div>
       ) : null}
@@ -136,5 +177,9 @@ export function DepartmentPicker({
 /** What to send: menu answers that were set aside become empty, a typed department stays. */
 export function departmentPayload(v: DepartmentValue): DepartmentValue {
   const clean = (s: string) => (s === OTHER ? "" : s.trim());
-  return { college: clean(v.college), faculty: clean(v.faculty), department: clean(v.department) };
+  return {
+    college: clean(v.college),
+    faculty: clean(v.faculty),
+    department: clean(v.department),
+  };
 }
