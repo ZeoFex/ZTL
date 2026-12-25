@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { allowReport, reportIncident } from "@/lib/monitoring/zeofex-monitor";
+import { prisma } from "@/lib/prisma";
 
 const TOPICS: Record<string, { label: string; payment: boolean }> = {
   classroom: { label: "Class, video or whiteboard", payment: false },
@@ -28,17 +29,8 @@ export async function POST(req: NextRequest) {
   }
 
   // Who, if someone is signed in. Never trust an id sent by the browser.
-  let customerRef: string | undefined;
-  let customerName: string | undefined;
-  try {
-    const session = await auth();
-    if (session?.user?.id) {
-      customerRef = session.user.id;
-      customerName = [session.user.name, session.user.role ? `(${String(session.user.role).toLowerCase()})` : ""].filter(Boolean).join(" ") || undefined;
-    }
-  } catch {
-    /* not signed in */
-  }
+  const who = await reporterFor().catch(() => ({}) as Reporter);
+  const { customerRef, customerName, reporterName, reporterRole } = who;
 
   if (b.kind === "REPORT") {
     const topic = TOPICS[String(b.topic)] ?? TOPICS.other!;
@@ -50,11 +42,13 @@ export async function POST(req: NextRequest) {
     await reportIncident({
       kind: "REPORT",
       title: `${topic.label}: ${note.split("\n")[0]!.slice(0, 120)}`,
-      message: "Report a problem",
+      message: `${topic.label}, reported by ${reporterName ?? "someone not signed in"}${reporterRole ? ` (${reporterRole})` : ""}`,
       url: str(b.url, 500),
       category: topic.payment ? "PAYMENT" : "GENERAL",
       customerRef,
       customerName,
+      reporterName,
+      reporterRole,
       userNote: note,
       data: { topic: String(b.topic ?? "other"), userAgent: req.headers.get("user-agent")?.slice(0, 200) },
       screenshot,
@@ -71,8 +65,32 @@ export async function POST(req: NextRequest) {
     stack: str(b.stack, 8000),
     url: str(b.url, 500),
     customerRef,
-    customerName,
+    reporterRole,
     data: { userAgent: req.headers.get("user-agent")?.slice(0, 200) },
   });
   return NextResponse.json({ ok: true });
+}
+
+type Reporter = { customerRef?: string; customerName?: string; reporterName?: string; reporterRole?: string };
+
+const ROLE_LABEL: Record<string, string> = { STUDENT: "Student", TUTOR: "Tutor", HOST: "Lecturer", ADMIN: "Admin" };
+
+/** The signed-in account behind a report: a lecturer's school is the customer, others are their own customer. */
+async function reporterFor(): Promise<Reporter> {
+  const session = await auth();
+  const id = session?.user?.id;
+  if (!id) return {};
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { name: true, firstName: true, lastName: true, email: true, role: true, hostProfile: { select: { schoolName: true } } },
+  });
+  const name =
+    user?.name?.trim() || [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() || session.user?.name || user?.email || undefined;
+  const role = String(user?.role ?? session.user?.role ?? "");
+  return {
+    customerRef: id,
+    customerName: user?.hostProfile?.schoolName || name,
+    reporterName: name,
+    reporterRole: ROLE_LABEL[role] ?? (role ? role.charAt(0) + role.slice(1).toLowerCase() : undefined),
+  };
 }
