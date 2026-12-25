@@ -15,8 +15,13 @@ export type IncidentReport = {
   url?: string;
   category?: "PAYMENT" | "GENERAL";
   severity?: "CRITICAL" | "HIGH" | "NORMAL" | "LOW";
+  /** ZTL's id for the account the report came from. */
   customerRef?: string;
+  /** The school (lecturers) or the person's own name (students and tutors). */
   customerName?: string;
+  /** Who reported it, and as what (Student, Tutor, Lecturer, Admin). */
+  reporterName?: string;
+  reporterRole?: string;
   userNote?: string;
   data?: Record<string, unknown>;
   fingerprint?: string;
